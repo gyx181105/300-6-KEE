@@ -2997,6 +2997,14 @@ export interface ChatHandlers {
 /** 接上一个正在生成的回答（刷新页面之后走这里）。
  *
  *  与 `streamChat` 读的是同一条事件流，只是多了开头那份快照。 */
+/** Chat SSE 与 `request()` 同一套凭据：cookie + sessionStorage Bearer 兜底。 */
+function chatAuthHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { ...extra };
+  const token = sessionToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 export function reattachChat(
   kbId: string,
   conversationId: string,
@@ -3006,6 +3014,7 @@ export function reattachChat(
     (signal) =>
       fetch(`/api/v1/kbs/${kbId}/conversations/${conversationId}/stream`, {
         credentials: "include",
+        headers: chatAuthHeaders(),
         signal,
       }),
     handlers,
@@ -3024,7 +3033,7 @@ export function streamChat(
       fetch(`/api/v1/kbs/${kbId}/chat`, {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: chatAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(body),
         signal,
       }),
