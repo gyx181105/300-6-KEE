@@ -125,6 +125,10 @@ const FILES: &[(&str, &str)] = &[
         "personnel-records",
         include_str!("../packs/scenarios/personnel-records.json"),
     ),
+    (
+        "clinical-knowledge-v0",
+        include_str!("../packs/scenarios/clinical-knowledge-v0.json"),
+    ),
 ];
 
 /// 内嵌的全部场景包。文件写错是构建的问题，不是运行时的：这里直接 panic，测试
@@ -356,7 +360,7 @@ mod tests {
     /// 文件是手写的 JSON：解析得了、键不重复、每条声明都指向本包排在前面的类、datatype 合法
     #[test]
     fn every_shipped_pack_parses_and_resolves() {
-        assert_eq!(PACKS.len(), 3);
+        assert_eq!(PACKS.len(), 4);
         for pack in PACKS.iter() {
             let mut classes: HashSet<&str> = HashSet::new();
             for c in &pack.classes {

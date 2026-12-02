@@ -27,3 +27,10 @@
 标签与定义两种语言都写。由 `src/scenario_packs.rs` 内嵌并在建库时走编辑器的路建进库。
 改一个包：改 JSON，跑 `cargo test -p kee-server scenario_packs`——它检查键不重复、
 定义域和父类指向本包排在前面的类、datatype 合法、每条定义两种语言都有。
+
+| 文件 | 用途 |
+|---|---|
+| `enterprise-profile.json` | 企业档案 |
+| `contract-chain.json` | 合同链 |
+| `personnel-records.json` | 人事档案 |
+| `clinical-knowledge-v0.json` | 临床医学词汇骨架（疾病/表现/操作/药品/观察 + 循证/权威元数据约定）；非 ICD/SNOMED 全量 |

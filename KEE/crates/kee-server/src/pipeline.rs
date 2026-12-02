@@ -115,6 +115,16 @@ pub async fn process_document(state: &AppState, document_id: Uuid) -> anyhow::Re
     }
 }
 
+/// Stable ops filter: `stage=parse|chunk|index|embed|ready|extract_queued`.
+fn emit_pipeline_stage(document_id: Uuid, kb_id: Uuid, stage: &'static str) {
+    tracing::info!(
+        document = %document_id,
+        kb = %kb_id,
+        stage,
+        "pipeline stage"
+    );
+}
+
 async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
     let doc = &input.document;
     let document_id = doc.id;
@@ -128,6 +138,7 @@ async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
     if !documents::set_status_if_current(&state.pool, input, "parsing").await? {
         return Ok(());
     }
+    emit_pipeline_stage(document_id, doc.kb_id, "parse");
     state.emit_document(doc.kb_id, document_id);
     let bytes = state.blob.get(&doc.sha256).await?;
     let filename = doc.filename.clone();
@@ -205,6 +216,7 @@ async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
         return Ok(());
     };
     let chunk_count = chunk_pairs.len() as i32;
+    emit_pipeline_stage(document_id, doc.kb_id, "chunk");
     // Only the current version gets an alert: if this read was superseded, the warning is stale.
     if !warnings.is_empty() {
         crate::alerting::observe_document_truncated(
@@ -221,6 +233,7 @@ async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
     if !documents::set_status_if_current(&state.pool, input, "indexing").await? {
         return Ok(());
     }
+    emit_pipeline_stage(document_id, doc.kb_id, "index");
     state.emit_document(doc.kb_id, document_id);
     let search = state.search.clone();
     let kb = doc.kb_id.to_string();
@@ -235,6 +248,7 @@ async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
             if !documents::set_status_if_current(&state.pool, input, "embedding").await? {
                 return Ok(());
             }
+            emit_pipeline_stage(document_id, doc.kb_id, "embed");
             state.emit_document(doc.kb_id, document_id);
             embed_pending(state, settings, &client, input).await?;
         }
@@ -266,6 +280,10 @@ async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
     {
         tracing::info!(%document_id, "discarding a superseded document completion");
         return Ok(());
+    }
+    emit_pipeline_stage(document_id, doc.kb_id, "ready");
+    if graph_status == Some("queued") {
+        emit_pipeline_stage(document_id, doc.kb_id, "extract_queued");
     }
     state.emit_document(doc.kb_id, document_id);
 
