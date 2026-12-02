@@ -5,6 +5,7 @@ pub mod error;
 pub mod models;
 pub mod secrets;
 pub mod text;
+pub mod trace;
 
 pub use error::{is_deferred, is_terminal, AppError, AppResult, Deferred, Terminal};
 pub use text::without_nul;

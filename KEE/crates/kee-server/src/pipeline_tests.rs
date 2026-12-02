@@ -1486,3 +1486,81 @@ async fn a_memory_that_cannot_be_embedded_does_not_hold_back_the_others() -> any
     assert_eq!(embedded, vec![true, false, true, true, true]);
     f.cleanup().await
 }
+
+/// Ops filter: `RUST_LOG` / tracing on `stage=` — parse → chunk → index → embed → ready.
+#[tokio::test]
+async fn pipeline_progress_emits_stable_stage_events() -> anyhow::Result<()> {
+    use tracing::field::{Field, Visit};
+    use tracing_subscriber::layer::{Context, Layer};
+    use tracing_subscriber::prelude::*;
+    use tracing_subscriber::Registry;
+
+    #[derive(Default)]
+    struct StageField {
+        stage: Option<String>,
+        message: Option<String>,
+    }
+    impl Visit for StageField {
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            if field.name() == "message" {
+                self.message = Some(format!("{value:?}"));
+            }
+        }
+        fn record_str(&mut self, field: &Field, value: &str) {
+            match field.name() {
+                "stage" => self.stage = Some(value.to_owned()),
+                "message" => self.message = Some(value.to_owned()),
+                _ => {}
+            }
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct StageCapture(std::sync::Arc<Mutex<Vec<String>>>);
+    impl<S> Layer<S> for StageCapture
+    where
+        S: tracing::Subscriber,
+    {
+        fn on_event(&self, event: &tracing::Event<'_>, _ctx: Context<'_, S>) {
+            let mut visitor = StageField::default();
+            event.record(&mut visitor);
+            let is_pipeline = visitor
+                .message
+                .as_deref()
+                .is_some_and(|m| m.contains("pipeline stage"));
+            if is_pipeline {
+                if let Some(stage) = visitor.stage {
+                    self.0.lock().expect("stages").push(stage);
+                }
+            }
+        }
+    }
+
+    let Some(f) = fixture(FakeEmbed::new(Duration::from_millis(5))).await? else {
+        return Ok(());
+    };
+    let stages = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let subscriber = Registry::default().with(StageCapture(stages.clone()));
+    let _guard = tracing::subscriber::set_default(subscriber);
+
+    let doc = f.document_to_process(2).await?;
+    super::process_document(&f.state, doc).await?;
+
+    let got = stages.lock().expect("stages").clone();
+    for expected in ["parse", "chunk", "index", "embed", "ready"] {
+        assert!(
+            got.iter().any(|s| s == expected),
+            "missing stage {expected:?} in {got:?}"
+        );
+    }
+    let positions: Vec<_> = ["parse", "chunk", "index", "embed", "ready"]
+        .iter()
+        .map(|name| got.iter().position(|s| s == *name).expect(name))
+        .collect();
+    assert!(
+        positions.windows(2).all(|w| w[0] < w[1]),
+        "stages out of order: {got:?}"
+    );
+
+    f.cleanup().await
+}

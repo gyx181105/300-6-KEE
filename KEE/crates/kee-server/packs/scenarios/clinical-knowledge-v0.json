@@ -1,0 +1,143 @@
+{
+  "id": "clinical-knowledge-v0",
+  "name": { "zh": "临床医学知识 v0", "en": "Clinical knowledge v0" },
+  "summary": {
+    "zh": "通用临床词汇骨架：疾病、表现、操作、药品、观察；不含专科路径或授权术语全量。",
+    "en": "Generic clinical vocabulary skeleton: disease, finding, procedure, drug, observation — not a specialty pathway pack or licensed terminology dump."
+  },
+  "classes": [
+    {
+      "key": "disease",
+      "label": { "zh": "疾病", "en": "Disease" },
+      "description": {
+        "zh": "一种疾病、综合征或临床诊断实体，可用标准编码或常用名指称。",
+        "en": "A disease, syndrome or clinical diagnosis that may be named by a common or coded term."
+      }
+    },
+    {
+      "key": "finding",
+      "label": { "zh": "临床表现", "en": "Finding" },
+      "description": {
+        "zh": "症状、体征或其他可观察的临床表现。",
+        "en": "A symptom, sign or other observable clinical finding."
+      }
+    },
+    {
+      "key": "procedure",
+      "label": { "zh": "操作/手术", "en": "Procedure" },
+      "description": {
+        "zh": "诊断或治疗性操作、手术或处置。",
+        "en": "A diagnostic or therapeutic procedure, operation or intervention."
+      }
+    },
+    {
+      "key": "drug",
+      "label": { "zh": "药品", "en": "Drug" },
+      "description": {
+        "zh": "药物、制剂或有效成分，可用通用名或商品名指称。",
+        "en": "A drug, preparation or active substance, named generically or by brand."
+      }
+    },
+    {
+      "key": "observation",
+      "label": { "zh": "检查检验", "en": "Observation" },
+      "description": {
+        "zh": "检验、检查或可量化的观察项目及其结果语境。",
+        "en": "A lab test, exam or quantifiable observation and its result context."
+      }
+    }
+  ],
+  "attributes": [
+    {
+      "key": "evidence_grade",
+      "host": "disease",
+      "label": { "zh": "循证等级", "en": "Evidence grade" },
+      "description": {
+        "zh": "知识单元的循证等级约定（如 A/B/C/D）；v0 仅占位，供后续事实与场景包加厚使用。",
+        "en": "Convention for evidence grade on a knowledge unit (e.g. A/B/C/D); v0 placeholder for later facts and pack thickening."
+      },
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "authority_level",
+      "host": "disease",
+      "label": { "zh": "权威级别", "en": "Authority level" },
+      "description": {
+        "zh": "知识来源权威级别约定（国家指南、国际指南、共识、文献、院内规范等）；v0 仅占位。",
+        "en": "Convention for source authority (national guideline, international, consensus, literature, local policy); v0 placeholder."
+      },
+      "datatype": "text",
+      "functional": false
+    }
+  ],
+  "relations": [
+    {
+      "key": "presents_with",
+      "label": { "zh": "表现为", "en": "Presents with" },
+      "description": {
+        "zh": "主语疾病通常或可表现为宾语临床表现：「肺炎表现为咳嗽」「糖尿病表现为多饮」。方向：疾病 → 表现。",
+        "en": "The subject disease typically or possibly presents with the object finding: pneumonia presents with cough. Direction: disease → finding."
+      },
+      "domains": ["disease"],
+      "ranges": ["finding"],
+      "temporal": "state"
+    },
+    {
+      "key": "treated_with",
+      "label": { "zh": "治疗用药", "en": "Treated with" },
+      "description": {
+        "zh": "主语疾病可用宾语药品治疗：「2 型糖尿病用二甲双胍」。方向：疾病 → 药品。",
+        "en": "The subject disease may be treated with the object drug: type 2 diabetes treated with metformin. Direction: disease → drug."
+      },
+      "domains": ["disease"],
+      "ranges": ["drug"],
+      "temporal": "state"
+    },
+    {
+      "key": "indicated_by",
+      "label": { "zh": "检查提示", "en": "Indicated by" },
+      "description": {
+        "zh": "宾语检查检验结果可提示或支持主语疾病：「胸部 CT 提示肺炎」。方向：疾病 → 检查检验。",
+        "en": "The object observation may indicate or support the subject disease: chest CT indicates pneumonia. Direction: disease → observation."
+      },
+      "domains": ["disease"],
+      "ranges": ["observation"],
+      "temporal": "state"
+    },
+    {
+      "key": "managed_by_procedure",
+      "label": { "zh": "手术/操作处理", "en": "Managed by procedure" },
+      "description": {
+        "zh": "主语疾病可通过宾语操作或手术处理：「阑尾炎行阑尾切除术」。方向：疾病 → 操作。",
+        "en": "The subject disease may be managed by the object procedure: appendicitis managed by appendectomy. Direction: disease → procedure."
+      },
+      "domains": ["disease"],
+      "ranges": ["procedure"],
+      "temporal": "event"
+    }
+  ],
+  "questions": [
+    {
+      "question": {
+        "zh": "某疾病通常表现为哪些症状或体征？",
+        "en": "What findings does a disease typically present with?"
+      },
+      "needs": { "classes": ["disease", "finding"], "properties": ["presents_with"] }
+    },
+    {
+      "question": {
+        "zh": "某疾病常用哪些药品治疗？",
+        "en": "Which drugs are commonly used to treat a disease?"
+      },
+      "needs": { "classes": ["disease", "drug"], "properties": ["treated_with"] }
+    },
+    {
+      "question": {
+        "zh": "哪些检查可提示某疾病？",
+        "en": "Which observations may indicate a disease?"
+      },
+      "needs": { "classes": ["disease", "observation"], "properties": ["indicated_by"] }
+    }
+  ]
+}
