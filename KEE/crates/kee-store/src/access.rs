@@ -94,6 +94,18 @@ pub async fn require_kb(
     }
 }
 
+/// OR-03：在 [`require_kb`] 之后对单个实体类型做读判定。
+///
+/// `spec` 目前由调用方注入（测试夹具 / 日后 KB 设置）；未启用时恒为 Allow。
+/// `Deny` / `Error` 对调用方应映射为既有 `Forbidden` 或 `NotFound`（防存在性泄露），
+/// 本函数只返回判定，不改 HTTP 语义。
+pub fn decide_entity_read(
+    spec: &crate::policy::PolicySpec,
+    entity_type_key: Option<&str>,
+) -> crate::policy::PolicyDecision {
+    crate::policy::decide_read(spec, entity_type_key)
+}
+
 // ---------------------------------------------------------------------------
 // KB 成员矩阵
 // ---------------------------------------------------------------------------

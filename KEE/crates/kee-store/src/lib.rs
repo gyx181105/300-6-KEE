@@ -36,6 +36,7 @@ pub mod ontology_regressions;
 pub mod palette;
 pub mod paths;
 pub mod pending;
+pub mod policy;
 pub mod phrase_bindings;
 pub mod reasoning;
 pub mod record_axis;

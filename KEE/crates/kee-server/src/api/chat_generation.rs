@@ -23,6 +23,8 @@ pub(super) struct Answer {
     pub record: TurnRecord,
     /// 验证过的最终回答只有保存成功后才发布。
     pub final_text: Option<String>,
+    /// OR-02：本轮证据链；有则在 done 前发 `trace` 帧，并把 `trace_id` 写入 done。
+    pub evidence_trace: Option<kee_core::trace::EvidenceTrace>,
 }
 
 pub(super) async fn run(
@@ -87,6 +89,7 @@ async fn collect(
                         tool_exchange: json!(completed_exchange(tool_exchange)),
                     },
                     final_text: None,
+                    evidence_trace: None,
                 });
             }
             event = producer.next() => event,
@@ -152,10 +155,17 @@ async fn save(
     if let Some(text) = answer.final_text {
         handle.emit(delta_event(&text)).await;
     }
-    Frame::new(
-        "done",
-        json!({"stopped": answer.record.stopped}).to_string(),
-    )
+    let mut done = json!({"stopped": answer.record.stopped});
+    if let Some(trace) = answer.evidence_trace {
+        done["trace_id"] = json!(trace.trace_id);
+        handle
+            .emit(Frame::new(
+                "trace",
+                serde_json::to_string(&trace).unwrap_or_else(|_| "{}".into()),
+            ))
+            .await;
+    }
+    Frame::new("done", done.to_string())
 }
 
 /// 并行工具可能只完成一部分就被停止。不能回放没有结果的 tool_call：
