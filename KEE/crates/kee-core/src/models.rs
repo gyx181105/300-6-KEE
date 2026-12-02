@@ -1209,6 +1209,9 @@ pub struct KnowledgeBase {
     /// 对齐期本体校验（0076 / OR-01，**缺省关**）：开着，候选绑定写入
     /// `reason_codes` / `validation_decision`，硬约束在物化前挡住入账
     pub alignment_validation_v2: bool,
+    /// 细粒度读策略（OR-03，**缺省空对象 = 关**）：`PolicySpec` JSON，
+    /// 按实体类型 Allow / Filter / Deny；挂在 KB RBAC 之后
+    pub read_policy: serde_json::Value,
     /// 多久重推一次（分钟）。见 `knowledge_bases.inference_interval_minutes`
     pub inference_interval_minutes: i32,
     /// 上次推完的时间。**答的是「上次看过没有」，不是「上次改过没有」**

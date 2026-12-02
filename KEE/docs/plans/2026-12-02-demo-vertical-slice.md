@@ -51,8 +51,8 @@ curl -s -H "Authorization: Bearer <token>" http://127.0.0.1:1516/api/v1/scenario
 |---|------|-------|-------|
 | 1 | Chat SSE 出现 `trace` 帧，`done` 含 `trace_id` | | OR-02：`kee_core::trace` + chat `save` |
 | 2 | Trace 含 chunk / retrieval / answer 节点 | | 完整 statement→binding 链随对齐贯通后加厚 |
-| 3 | `PolicySpec` 拒绝类型不计入 `visible_count` | | OR-03 单测；图/检索挂载待续 |
-| 4 | 用户可见 Trace 再过策略过滤 | | 依赖读路径全面接入 PDP |
+| 3 | 图邻域 / 实体搜索不返回拒绝类型 | | KB `read_policy` 或 `KEE_READ_POLICY_JSON` |
+| 4 | 用户可见 Trace 过滤带 `type_key` 的节点 | | Chat 构建 Trace 后按策略裁剪 |
 
 ## Explicit non-goals
 

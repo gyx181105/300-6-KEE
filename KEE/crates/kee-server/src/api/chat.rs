@@ -1224,9 +1224,18 @@ pub async fn chat(
             sources = carried_sources(&answer_acc, previous, &history.last_sources);
         }
         exchange_acc.extend(terminal_reasoning(turn_reasoning));
-        let evidence_trace = Some(kee_core::trace::EvidenceTrace::from_chat_sources(
-            kb_id, &sources,
-        ));
+        let mut evidence_trace =
+            kee_core::trace::EvidenceTrace::from_chat_sources(kb_id, &sources);
+        if let Ok(policy) = kee_store::policy::load_for_kb(&state.pool, kb_id).await {
+            if policy.enabled {
+                evidence_trace.filter_by_type_allowance(|key| {
+                    matches!(
+                        kee_store::policy::decide_read(&policy, key).effect,
+                        kee_store::policy::Effect::Allow
+                    )
+                });
+            }
+        }
         yield ProducerEvent::Outcome(Ok(Answer {
             content: answer_acc,
             record: kee_store::conversations::TurnRecord {
@@ -1237,7 +1246,7 @@ pub async fn chat(
                 tool_exchange: serde_json::Value::Array(exchange_acc),
             },
             final_text: shared.finalizing().then_some(turn_text),
-            evidence_trace,
+            evidence_trace: Some(evidence_trace),
         }));
     };
 
@@ -1347,10 +1356,18 @@ fn legacy_rag(
                     yield ProducerEvent::Outcome(Err(Failure::new("answer_empty", "Model returned an empty answer")));
                     return;
                 }
-                let evidence_trace = Some(kee_core::trace::EvidenceTrace::from_chat_sources(
-                    kb_id,
-                    &legacy_sources,
-                ));
+                let mut evidence_trace =
+                    kee_core::trace::EvidenceTrace::from_chat_sources(kb_id, &legacy_sources);
+                if let Ok(policy) = kee_store::policy::load_for_kb(&state.pool, kb_id).await {
+                    if policy.enabled {
+                        evidence_trace.filter_by_type_allowance(|key| {
+                            matches!(
+                                kee_store::policy::decide_read(&policy, key).effect,
+                                kee_store::policy::Effect::Allow
+                            )
+                        });
+                    }
+                }
                 yield ProducerEvent::Outcome(Ok(Answer {
                     content: answer_acc,
                     record: kee_store::conversations::TurnRecord {
@@ -1359,7 +1376,7 @@ fn legacy_rag(
                         ..kee_store::conversations::TurnRecord::empty()
                     },
                     final_text: None,
-                    evidence_trace,
+                    evidence_trace: Some(evidence_trace),
                 }));
             }
             Err(e) => yield ProducerEvent::Outcome(Err(Failure::model(&e, e.to_string()))),
