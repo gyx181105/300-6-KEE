@@ -121,6 +121,8 @@ pub async fn neighborhood(
         as_of,
     )
     .await?;
+    let policy = kee_store::policy::load_for_kb(&state.pool, kb_id).await?;
+    let (nodes, edges) = kee_store::policy::filter_graph(&policy, nodes, edges);
     Ok(Json(json!({ "nodes": nodes, "edges": edges })))
 }
 
@@ -164,6 +166,8 @@ pub async fn search_entities(
         query.exact,
     )
     .await?;
+    let policy = kee_store::policy::load_for_kb(&state.pool, kb_id).await?;
+    let (entities, total) = kee_store::policy::filter_entity_page(&policy, entities, total);
     Ok(Json(json!({ "entities": entities, "total": total })))
 }
 

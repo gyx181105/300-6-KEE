@@ -73,6 +73,28 @@ pub async fn get(pool: &PgPool, id: Uuid) -> AppResult<KnowledgeBase> {
         .ok_or(AppError::NotFound)
 }
 
+/// OR-03：写入库级读策略 JSON（`PolicySpec`）。空对象 `{}` = 关闭。
+pub async fn set_read_policy(
+    pool: &PgPool,
+    id: Uuid,
+    policy: &serde_json::Value,
+) -> AppResult<KnowledgeBase> {
+    // Round-trip through PolicySpec so bad shapes fail closed before persist.
+    let _ = crate::policy::PolicySpec::parse(&policy.to_string()).map_err(|e| {
+        AppError::invalid("bad_read_policy", e)
+    })?;
+    sqlx::query_as(
+        "UPDATE knowledge_bases
+         SET read_policy = $2, updated_at = now()
+         WHERE id = $1 RETURNING *",
+    )
+    .bind(id)
+    .bind(policy)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)
+}
+
 /// 探索写的数据描述与它拿不准的问题（#570）。
 ///
 /// **不碰 `data_conventions`。** 那是人写的；探索每跑一次都重写描述，两样混在

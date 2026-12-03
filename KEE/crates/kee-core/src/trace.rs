@@ -31,6 +31,9 @@ pub struct TraceNode {
     /// Optional stable handle (chunk uuid, statement uuid, …) as text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ref_id: Option<String>,
+    /// Optional entity type key for OR-03 filtering of user-visible traces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,9 +87,39 @@ impl EvidenceTrace {
     }
 
     pub fn add_node(&mut self, kind: TraceNodeKind, ref_id: Option<String>) -> Uuid {
+        self.add_node_typed(kind, ref_id, None)
+    }
+
+    pub fn add_node_typed(
+        &mut self,
+        kind: TraceNodeKind,
+        ref_id: Option<String>,
+        type_key: Option<String>,
+    ) -> Uuid {
         let id = Uuid::now_v7();
-        self.nodes.push(TraceNode { id, kind, ref_id });
+        self.nodes.push(TraceNode {
+            id,
+            kind,
+            ref_id,
+            type_key,
+        });
         id
+    }
+
+    /// Drop nodes the reader may not see; drop links that touch them.
+    /// Nodes without `type_key` are kept (structural retrieval/answer frames).
+    pub fn filter_by_type_allowance(&mut self, allow: impl Fn(Option<&str>) -> bool) {
+        let before = self.nodes.len();
+        self.nodes
+            .retain(|n| n.type_key.is_none() || allow(n.type_key.as_deref()));
+        if self.nodes.len() < before {
+            self.truncated = true;
+        }
+        let keep: std::collections::HashSet<Uuid> = self.nodes.iter().map(|n| n.id).collect();
+        self.links
+            .retain(|l| keep.contains(&l.from) && keep.contains(&l.to));
+        self.output_refs
+            .retain(|r| Uuid::parse_str(r).ok().is_some_and(|id| keep.contains(&id)));
     }
 
     pub fn link(&mut self, from: Uuid, to: Uuid, rel: impl Into<String>) {
@@ -178,6 +211,29 @@ mod tests {
         let round: EvidenceTrace = serde_json::from_value(json).expect("deserialize");
         assert_eq!(round.trace_id, trace.trace_id);
         assert_eq!(round.kind_order(), trace.kind_order());
+    }
+
+    #[test]
+    fn filter_drops_typed_nodes_and_their_links() {
+        let mut trace = EvidenceTrace::new("test", Uuid::nil());
+        let keep = trace.add_node_typed(
+            TraceNodeKind::Chunk,
+            Some("c1".into()),
+            Some("disease".into()),
+        );
+        let drop = trace.add_node_typed(
+            TraceNodeKind::Chunk,
+            Some("c2".into()),
+            Some("secret_finding".into()),
+        );
+        let answer = trace.add_node(TraceNodeKind::Answer, None);
+        trace.link(keep, answer, "supports");
+        trace.link(drop, answer, "supports");
+        trace.filter_by_type_allowance(|key| key == Some("disease"));
+        assert_eq!(trace.nodes.len(), 2);
+        assert!(trace.nodes.iter().all(|n| n.id != drop));
+        assert_eq!(trace.links.len(), 1);
+        assert!(trace.truncated);
     }
 
     #[test]

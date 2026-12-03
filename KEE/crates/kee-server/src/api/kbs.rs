@@ -62,6 +62,9 @@ pub struct UpdateKbReq {
     /// 提示词都读它。探索生成的描述在另一个字段，PATCH 不了。见 #570
     #[serde(default)]
     pub data_conventions: Option<String>,
+    /// OR-03 读策略（`PolicySpec` JSON）。送 `{}` 关闭；省略 = 不改
+    #[serde(default)]
+    pub read_policy: Option<serde_json::Value>,
 }
 
 /// 用户可见的 KB 列表（restricted 库仅矩阵成员与系统管理员可见）。
@@ -215,7 +218,7 @@ pub async fn update(
     Json(req): Json<UpdateKbReq>,
 ) -> ApiResult<Json<KnowledgeBase>> {
     kb_with_role(&state, &user, id, Role::Admin).await?;
-    let kb = kee_store::kbs::update(
+    let mut kb = kee_store::kbs::update(
         &state.pool,
         id,
         req.name.as_deref().map(str::trim),
@@ -231,6 +234,9 @@ pub async fn update(
         req.data_conventions.as_deref().map(str::trim),
     )
     .await?;
+    if let Some(policy) = req.read_policy.as_ref() {
+        kb = kee_store::kbs::set_read_policy(&state.pool, id, policy).await?;
+    }
     // 打开开关就自动开始处理：排一轮，同库已排着的不重复
     if req.governance == Some(true) {
         kee_store::jobs::enqueue_unless_queued(&state.pool, "govern", json!({ "kb_id": id }))
@@ -251,6 +257,7 @@ pub async fn update(
             "governance": req.governance,
             "alignment_validation_v2": req.alignment_validation_v2,
             "data_conventions": req.data_conventions.is_some(),
+            "read_policy": req.read_policy.is_some(),
         }),
     )
     .await;
