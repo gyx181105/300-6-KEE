@@ -60,6 +60,7 @@ import {
 import {
   Button,
   Chip,
+  DangerConfirm,
   Dialog,
   Disclosure,
   IconButton,
@@ -2146,6 +2147,9 @@ function MissesPanel({
     total: number;
     label: string;
   } | null>(null);
+  const [batchConfirm, setBatchConfirm] = useState<"adopt" | "reject" | null>(
+    null,
+  );
   // 还没人表态的提案存在库里（0049）：刷新页面、切走再回来都从这里捞
   const storedProposals = useQuery({
     queryKey: ["storedProposals", kbId],
@@ -2444,10 +2448,7 @@ function MissesPanel({
                   variant="primary"
                   title={S.ontology.adoptAllHint}
                   disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(S.ontology.adoptAllConfirm(openCount))) return;
-                    adoptAll.mutate();
-                  }}
+                  onClick={() => setBatchConfirm("adopt")}
                 >
                   {S.ontology.adoptAll}
                 </Button>
@@ -2456,10 +2457,7 @@ function MissesPanel({
                   variant="secondary"
                   title={S.ontology.rejectAllHint}
                   disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(S.ontology.rejectAllConfirm(openCount))) return;
-                    rejectAll.mutate();
-                  }}
+                  onClick={() => setBatchConfirm("reject")}
                 >
                   {S.ontology.rejectAll}
                 </Button>
@@ -2497,7 +2495,7 @@ function MissesPanel({
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
             <div
-              className="h-full rounded-full bg-accent transition-[width] duration-500"
+              className="h-full rounded-full bg-accent"
               style={{ width: progressWidth }}
             />
           </div>
@@ -2519,13 +2517,42 @@ function MissesPanel({
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
             <div
-              className="h-full rounded-full bg-accent transition-[width] duration-300"
+              className="h-full rounded-full bg-accent"
               style={{
                 width: `${batch.total ? Math.round((batch.done / batch.total) * 100) : 0}%`,
               }}
             />
           </div>
         </div>
+      )}
+
+      {batchConfirm === "adopt" && (
+        <DangerConfirm
+          title={S.ontology.adoptAll}
+          hint={S.ontology.adoptAllConfirm(openCount)}
+          confirmLabel={S.ontology.adoptAll}
+          cancelLabel={S.ontology.cancel}
+          busy={adoptAll.isPending}
+          onConfirm={() => {
+            setBatchConfirm(null);
+            adoptAll.mutate();
+          }}
+          onCancel={() => setBatchConfirm(null)}
+        />
+      )}
+      {batchConfirm === "reject" && (
+        <DangerConfirm
+          title={S.ontology.rejectAll}
+          hint={S.ontology.rejectAllConfirm(openCount)}
+          confirmLabel={S.ontology.rejectAll}
+          cancelLabel={S.ontology.cancel}
+          busy={rejectAll.isPending}
+          onConfirm={() => {
+            setBatchConfirm(null);
+            rejectAll.mutate();
+          }}
+          onCancel={() => setBatchConfirm(null)}
+        />
       )}
 
       {proposals && (
