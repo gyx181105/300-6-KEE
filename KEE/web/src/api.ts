@@ -107,6 +107,10 @@ export interface TokenPolicy {
   capabilities: Capability[];
   monthly_limit: number | null;
 }
+export interface TokenDay {
+  day: string;
+  calls: number;
+}
 export interface TokenView extends TokenPolicy {
   calls: number;
   rotated_at: string | null;
@@ -122,6 +126,7 @@ export interface TokenView extends TokenPolicy {
   /** 撤销打戳不删行 */
   revoked_at: string | null;
   created_at: string;
+  daily?: TokenDay[];
 }
 
 export interface Workspace {

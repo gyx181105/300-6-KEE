@@ -1,12 +1,19 @@
 import { Copy } from "./PlatformCopy";
 import { ToolCenter } from "./ToolCenter";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Code2, Play } from "lucide-react";
 import { Tokens } from "./Tokens";
 import { S } from "../i18n";
-import { useKbId } from "../kb";
-import { Button, Checkbox, Input, Textarea } from "../ui";
+import { useKb } from "../kb";
+import {
+  Button,
+  Checkbox,
+  Dropdown,
+  Input,
+  PageHeader,
+  Textarea,
+} from "../ui";
 import { curl, debugCall, modes, payload, type Mode } from "../openApi";
 
 const t = S.platform;
@@ -14,49 +21,63 @@ const panel =
   "min-w-0 rounded-panel border border-line bg-surface p-4 sm:p-6 space-y-4";
 const hint = "text-small text-ink-2";
 const row = "flex items-center gap-2 flex-wrap";
-export function OpenPlatform() {
-  const kb = useKbId();
-  return <Platform key={kb} kb={kb} />;
-}
+const tabs = ["tokens", "tools", "debug"] as const;
+type Tab = (typeof tabs)[number];
 
-function Platform({ kb }: { kb: string }) {
-  const [tab, setTab] = useState<"tokens" | "debug" | "tools">("tokens");
+export function OpenPlatform() {
+  const { kb, kbs } = useKb();
+  const [tab, setTab] = useState<Tab>("tokens");
+  const [kbId, setKbId] = useState(kb?.id ?? "");
   const [key, setKey] = useState("");
   const client = useQueryClient();
+  useEffect(() => {
+    if (!kbId && kb?.id) setKbId(kb.id);
+  }, [kb?.id, kbId]);
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["tokens"] });
   };
-  const props = { kb, credential: key, setKey, refresh };
+  const selected = kbs.find((item) => item.id === kbId) ?? kbs[0];
+  const activeKb = selected?.id ?? "";
+  const props = { kb: activeKb, credential: key, setKey, refresh };
   return (
-    <div className="h-full overflow-y-auto u-scroll text-body">
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 space-y-6">
-        <header className="space-y-2">
-          <h1 className="text-display font-semibold">{t.title}</h1>
-          <p className="text-ink-2">{t.intro}</p>
-          <p className={row}>
-            <code className="break-all text-small">KB ID · {kb}</code>
-            <Copy text={kb} />
-          </p>
-        </header>
-        <div className={row}>
-          {(["tokens", "tools", "debug"] as const).map((id) => (
+    <div className="px-4 py-6 text-body">
+      <div className="w-full">
+        <PageHeader title={t.title} sub={t.intro} />
+        <div className={row + " mb-6"}>
+          {tabs.map((id) => (
             <Button
               key={id}
+              size="sm"
               aria-pressed={tab === id}
               variant={tab === id ? "primary" : "secondary"}
               onClick={() => setTab(id)}
             >
               {id === "tokens"
-                ? S.nav.tokens
+                ? t.tokens
                 : id === "tools"
                   ? S.toolHub.hub
                   : t.debug}
             </Button>
           ))}
+          {tab !== "tokens" && kbs.length > 0 && (
+            <label className="ml-auto flex items-center gap-2 text-small text-ink-2">
+              {t.debugKb}
+              <Dropdown
+                size="sm"
+                className="w-48"
+                value={activeKb}
+                onChange={setKbId}
+                options={kbs.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+              />
+            </label>
+          )}
         </div>
         {tab === "tokens" && (
           <Tokens
-            current={kb}
+            preferredKbId={activeKb || undefined}
             clearKey={() => setKey("")}
             useSecret={(secret, dest) => {
               setKey(secret);
@@ -64,10 +85,19 @@ function Platform({ kb }: { kb: string }) {
             }}
           />
         )}
-        {tab === "tools" && (
-          <ToolCenter {...props} manage={() => setTab("tokens")} />
+        {tab !== "tokens" && !activeKb && (
+          <p className="text-ink-2">{t.needKb}</p>
         )}
-        {tab === "debug" && <ConsolePanel {...props} />}
+        {tab === "tools" && activeKb && (
+          <ToolCenter
+            key={activeKb}
+            {...props}
+            manage={() => setTab("tokens")}
+          />
+        )}
+        {tab === "debug" && activeKb && (
+          <ConsolePanel key={activeKb} {...props} />
+        )}
       </div>
     </div>
   );
@@ -178,7 +208,7 @@ function ConsolePanel({
         }}
       >
         <label className="grid gap-1">
-          {S.nav.tokens}
+          {t.tokens}
           <Input
             type="password"
             autoComplete="off"

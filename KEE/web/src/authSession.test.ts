@@ -154,12 +154,12 @@ describe("knowledge base shortcuts in the user menu", () => {
   const user = { display_name: "Member", is_admin: false } as User;
   it("keeps the active KB and hides admin controls from members", () => {
     const menu = UserMenu({ user, kbId: "team" });
-    for (const [label, page] of [[S.platform.title, "open"], [S.nav.usage, "usage"]]) {
-      action(menu, label)();
-      expect(hooks.navigate).toHaveBeenLastCalledWith({
-        to: "/kb/$kbId/" + page, params: { kbId: "team" },
-      });
-    }
+    action(menu, S.nav.usage)();
+    expect(hooks.navigate).toHaveBeenLastCalledWith({
+      to: "/kb/$kbId/usage", params: { kbId: "team" },
+    });
+    action(menu, S.platform.title)();
+    expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/open" });
     expect(() => action(menu, S.nav.admin)).toThrow("Missing action");
   });
   it("resolves the KB from account pages and preserves admin access", () => {

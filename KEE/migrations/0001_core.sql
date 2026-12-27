@@ -1,4 +1,4 @@
--- 核心：多用户表、任务队列、访问控制与部署配置。
+-- 核心：多租户表、任务队列、访问控制与部署配置。
 -- pgvector 扩展提前建好（P1 的 chunks.embedding 依赖），使用 pgvector/pgvector 镜像自带
 CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -17,7 +17,7 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     display_name  TEXT NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    -- 单用户部署里的系统管理员。第一个注册的人自动是（见 accounts.rs）
+    -- 单租户部署里的系统管理员。第一个注册的人自动是（见 accounts.rs）
     is_admin      BOOLEAN NOT NULL DEFAULT FALSE,
     -- **软删除，不是 DELETE。** 审计事件、合并日志、改类账本、口径确认的
     -- `actor_id` 都指着这个人，而那些是审计材料——人走了仍然要能回答

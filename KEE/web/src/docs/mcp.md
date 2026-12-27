@@ -4,7 +4,7 @@ KEE serves every knowledge base as a **Model Context Protocol** server. Any MCP 
 
 ## Get a token
 
-Tokens belong to people, not to bases: **Avatar → Open platform → Personal access tokens**. Enable MCP explicitly. Existing personal tokens retain MCP access. Legacy open keys cannot use MCP.
+Tokens belong to people, not to bases: **Avatar → Access tokens**. Enable MCP explicitly. Existing personal tokens retain MCP access. Legacy open keys cannot use MCP.
 
 | Field | Meaning |
 |---|---|

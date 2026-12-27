@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -1807,6 +1807,13 @@ pub struct DocumentPage {
     pub deleted: i64,
 }
 
+/// 一枚令牌某一天的调用次数。日期按北京时间。
+#[derive(Debug, Clone, Serialize)]
+pub struct TokenDay {
+    pub day: NaiveDate,
+    pub calls: i64,
+}
+
 /// 一枚个人访问令牌的元信息（0014）。**永远不含明文**——
 /// 明文只在 `tokens::issue` 返回的那一次存在，库里只有哈希。
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
@@ -1831,4 +1838,8 @@ pub struct TokenView {
     /// **撤销打戳不删行**：撤过这件事本身要留痕
     pub revoked_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
+    /// 近 14 天每日调用。列表接口填，发放那一次为空。
+    #[sqlx(skip)]
+    #[serde(default)]
+    pub daily: Vec<TokenDay>,
 }

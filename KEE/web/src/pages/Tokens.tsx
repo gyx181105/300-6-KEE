@@ -1,20 +1,26 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, KeyRound, Plus } from "lucide-react";
-import { api, type Capability, type TokenView } from "../api";
+import { Check, Copy, Plus } from "lucide-react";
+import { api, type Capability, type TokenDay, type TokenView } from "../api";
 import { S } from "../i18n";
 import { useKb } from "../kb";
 import {
   Button,
-  Chip,
   Dialog,
   Dropdown,
   Field,
+  IconButton,
   Input,
   Checkbox,
   DangerConfirm,
   MultiSearchSelect,
   RadioGroup,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
   buttonLike,
   localDate,
 } from "../ui";
@@ -23,6 +29,35 @@ import { copyAndSay } from "../clipboard";
 import { kbOptions } from "./kbGroups";
 
 const EXPIRY_CHOICES = [30, 90, 365, 0] as const;
+
+function CallCurve({ daily }: { daily?: TokenDay[] }) {
+  const points = daily?.length
+    ? daily
+    : Array.from({ length: 14 }, (_, i) => ({ day: String(i), calls: 0 }));
+  const max = Math.max(1, ...points.map((p) => p.calls));
+  const w = 96;
+  const h = 28;
+  const path = points
+    .map((p, i) => {
+      const x = points.length === 1 ? 0 : (i / (points.length - 1)) * w;
+      const y = h - (p.calls / max) * (h - 4) - 2;
+      return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const total = points.reduce((n, p) => n + p.calls, 0);
+  return (
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      className="text-ink-2"
+      role="img"
+      aria-label={`${t.curve} ${total}`}
+    >
+      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
 
 /** Claude Code / Claude Desktop 一族的 Streamable HTTP 写法。每个库一个端点（0014：
  *  令牌限定到库，端点也按库分），所以片段里要把库选出来 */
@@ -137,6 +172,23 @@ export function IssuedBody({
 
 const t = S.platform;
 const a = S.account;
+
+function KeyCopy({ value }: { value: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <IconButton
+      size="sm"
+      label={done ? t.copied : t.copyKey}
+      onClick={async () => {
+        if (!(await copyAndSay(value, t.copied))) return;
+        setDone(true);
+        setTimeout(() => setDone(false), 1500);
+      }}
+    >
+      {done ? <Check size={12} /> : <Copy size={12} />}
+    </IconButton>
+  );
+}
 const labels = {
   search: "Search",
   context: "Context",
@@ -146,13 +198,13 @@ const labels = {
 };
 const permissions: Capability[] = ["search", "context", "ask", "rest", "mcp"];
 type Props = {
-  current?: string;
+  preferredKbId?: string;
   useSecret?: (key: string, dest: "tools" | "debug") => void;
   clearKey?: () => void;
 };
 type Pending = { action: "rotate" | "revoke"; item: TokenView };
 
-export function Tokens({ current, useSecret, clearKey }: Props) {
+export function Tokens({ preferredKbId, useSecret, clearKey }: Props) {
   const client = useQueryClient();
   const { kb, kbs } = useKb();
   const list = useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
@@ -168,7 +220,7 @@ export function Tokens({ current, useSecret, clearKey }: Props) {
   const [all, setAll] = useState(false);
   const [caps, setCaps] = useState<Capability[]>([]);
   const [limit, setLimit] = useState("");
-  const preferred = current ?? kb?.id;
+  const preferred = preferredKbId ?? kb?.id;
   const edit = form && form !== "new" ? form : undefined;
   const available =
     issued &&
@@ -245,13 +297,11 @@ export function Tokens({ current, useSecret, clearKey }: Props) {
           .map((id) => kbs.find((k) => k.id === id)?.name ?? id.slice(0, 8))
           .join(" · ");
   return (
-    <section
-      className={
-        current ? "space-y-4" : "space-y-4 mx-auto max-w-5xl p-6 text-body"
-      }
-    >
+    <section className="space-y-4">
       <header className="flex flex-wrap gap-3 justify-between items-center">
-        <h2 className="text-title font-semibold">{a.tokensTitle}</h2>
+        <p className="text-small text-ink-2">
+          {S.pat.instructions} {S.pat.shared}
+        </p>
         <div className="flex gap-2">
           <Button
             size="sm"
@@ -272,9 +322,6 @@ export function Tokens({ current, useSecret, clearKey }: Props) {
           </Button>
         </div>
       </header>
-      <p className="text-small text-ink-2">
-        {current && S.pat.instructions} {S.pat.shared}
-      </p>
       {list.isPending && <p>{S.nav.loading}</p>}
       {list.isError && <p role="alert">{list.error.message}</p>}
       {!form && error && <p role="alert">{error}</p>}
@@ -283,80 +330,126 @@ export function Tokens({ current, useSecret, clearKey }: Props) {
           {a.noTokens}
         </p>
       )}
-      {rows.map((item) => {
-        const expired =
-          item.expires_at && Date.parse(item.expires_at) <= Date.now();
-        return (
-          <article
-            key={item.id}
-            className="rounded-panel bg-surface border border-line px-4 py-4 space-y-3"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <KeyRound size={15} />
-              <strong className="break-all">{item.name}</strong>
-              <code className="text-small text-ink-2">
-                {item.token_prefix}…
-              </code>
-              <Chip tone={item.scope === "write" ? "warn" : "neutral"}>
-                {item.scope === "write" ? a.scopeWrite : a.scopeRead}
-              </Chip>
-              <span className="ml-auto text-small">
-                {item.revoked_at
-                  ? t.revoked
-                  : expired
-                    ? t.expired
-                    : t.active}
-              </span>
-            </div>
-            <p className="text-small break-words">
-              {bases(item)} ·{" "}
-              {item.capabilities.map((c) => labels[c]).join(" / ")}
-            </p>
-            {item.compat_kb_id && (
-              <p className="text-small text-ink-2">{S.pat.legacy}</p>
-            )}
-            <div className="flex gap-3 flex-wrap items-center text-small text-ink-2">
-              <span className="text-ink">
-                {t.month} {item.calls} / {item.monthly_limit ?? "∞"}
-              </span>
-              <span>
-                {item.last_used_at
-                  ? a.lastUsed(localDate(item.last_used_at))
-                  : a.neverUsed}
-              </span>
-              <span>
-                {item.expires_at
-                  ? a.expiresOn(localDate(item.expires_at))
-                  : a.noExpiry}
-              </span>
-              <span>{a.createdOn(localDate(item.created_at))}</span>
-              {item.revoked_at && <span>{a.revokedOn(localDate(item.revoked_at))}</span>}
-              {!item.revoked_at && !expired && (
-                <div className="ml-auto flex flex-wrap gap-2">
-                  <Button size="sm" disabled={busy} onClick={() => start(item)}>
-                    {S.pat.edit}
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setPending({ item, action: "rotate" })}
+      {!!rows.length && (
+        <div className="glass rounded-panel overflow-hidden">
+          <Table>
+            <THead>
+              <Tr>
+                <Th>{t.name}</Th>
+                <Th>{t.key}</Th>
+                <Th>{a.tokenKbs}</Th>
+                <Th>{t.scope}</Th>
+                <Th className="text-right">{t.month}</Th>
+                <Th>{t.curve}</Th>
+                <Th>{a.colLastUsed}</Th>
+                <Th>{a.tokenExpires}</Th>
+                <Th>{a.colCreated}</Th>
+                <Th />
+              </Tr>
+            </THead>
+            <TBody>
+              {rows.map((item) => {
+                const expired =
+                  item.expires_at && Date.parse(item.expires_at) <= Date.now();
+                const inactive = !!item.revoked_at || !!expired;
+                return (
+                  <Tr
+                    key={item.id}
+                    className={inactive ? "opacity-55" : undefined}
                   >
-                    {t.rotate}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => setPending({ item, action: "revoke" })}
-                  >
-                    {t.revoke}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </article>
-        );
-      })}
+                    <Td>
+                      <div className="min-w-0">
+                        <div className="truncate text-body text-ink">
+                          {item.name}
+                        </div>
+                        {item.compat_kb_id && (
+                          <p className="text-fine text-ink-2">{S.pat.legacy}</p>
+                        )}
+                      </div>
+                    </Td>
+                    <Td>
+                      <div className="flex items-center gap-1">
+                        <code className="text-small text-ink-2">
+                          {item.token_prefix}…
+                        </code>
+                        <KeyCopy value={item.token_prefix} />
+                      </div>
+                    </Td>
+                    <Td className="text-small text-ink-2" title={bases(item)}>
+                      {bases(item)}
+                    </Td>
+                    <Td className="text-small">
+                      <div>
+                        {item.capabilities.map((c) => labels[c]).join(" / ")}
+                      </div>
+                      <div className="text-ink-2">
+                        {item.scope === "write" ? a.scopeWrite : a.scopeRead}
+                      </div>
+                    </Td>
+                    <Td className="u-num text-right text-small">
+                      {item.calls} / {item.monthly_limit ?? "∞"}
+                    </Td>
+                    <Td>
+                      <CallCurve daily={item.daily} />
+                    </Td>
+                    <Td className="u-num text-small text-ink-2">
+                      {item.last_used_at
+                        ? localDate(item.last_used_at)
+                        : a.neverUsed}
+                    </Td>
+                    <Td className="u-num text-small text-ink-2">
+                      {item.expires_at
+                        ? localDate(item.expires_at)
+                        : a.noExpiry}
+                    </Td>
+                    <Td className="u-num text-small text-ink-2">
+                      {localDate(item.created_at)}
+                    </Td>
+                    <Td className="text-right">
+                      {item.revoked_at ? (
+                        <span className="text-small text-ink-2">
+                          {a.revokedOn(localDate(item.revoked_at))}
+                        </span>
+                      ) : expired ? (
+                        <span className="text-small text-ink-2">{t.expired}</span>
+                      ) : (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => start(item)}
+                          >
+                            {S.pat.edit}
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                              setPending({ item, action: "rotate" })
+                            }
+                          >
+                            {t.rotate}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() =>
+                              setPending({ item, action: "revoke" })
+                            }
+                          >
+                            {t.revoke}
+                          </Button>
+                        </div>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </TBody>
+          </Table>
+        </div>
+      )}
       {pending && (
         <DangerConfirm
           title={t[pending.action] + " · " + pending.item.name}
@@ -395,13 +488,19 @@ export function Tokens({ current, useSecret, clearKey }: Props) {
                 <>
                   <Button
                     size="sm"
-                    onClick={() => useSecret(issued.token, "tools")}
+                    onClick={() => {
+                      useSecret(issued.token, "tools");
+                      setIssued(undefined);
+                    }}
                   >
                     {S.toolHub.use}
                   </Button>
                   <Button
                     size="sm"
-                    onClick={() => useSecret(issued.token, "debug")}
+                    onClick={() => {
+                      useSecret(issued.token, "debug");
+                      setIssued(undefined);
+                    }}
                   >
                     {t.use}
                   </Button>

@@ -53,7 +53,6 @@ const ENGINEERING = [
 const PAGES = [
   ...TABS,
   ...ENGINEERING,
-  { to: "/kb/$kbId/open", label: S.platform.title },
   { to: "/kb/$kbId/settings", label: S.nav.kbSettings },
   { to: "/kb/$kbId/usage", label: S.nav.usage },
 ] as const;

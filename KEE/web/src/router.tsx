@@ -9,7 +9,6 @@ import {
 } from "@tanstack/react-router";
 import { Account } from "./pages/Account";
 import { AccountShell } from "./pages/AccountShell";
-import { Tokens } from "./pages/Tokens";
 import { Chat } from "./pages/Chat";
 import { DocViewer } from "./pages/DocViewer";
 import { DocsPage } from "./pages/Docs";
@@ -109,7 +108,9 @@ const usageRoute = createRoute({
 const platformRoute = createRoute({
   getParentRoute: () => kbRoute,
   path: "open",
-  component: OpenPlatform,
+  beforeLoad: () => {
+    throw redirect({ to: "/open" });
+  },
 });
 
 const homeRoute = createRoute({
@@ -231,11 +232,18 @@ const myKbsRoute = createRoute({
   component: MyKbs,
 });
 
-// 个人令牌（0014）：给 agent 的钥匙属于人，所以在账户层，不在库里
+const openRoute = createRoute({
+  getParentRoute: () => accountShellRoute,
+  path: "/open",
+  component: OpenPlatform,
+});
+
 const tokensRoute = createRoute({
   getParentRoute: () => accountShellRoute,
   path: "/account/tokens",
-  component: Tokens,
+  beforeLoad: () => {
+    throw redirect({ to: "/open" });
+  },
 });
 
 const adminRoute = createRoute({
@@ -277,12 +285,6 @@ const kbSettingsRoute = createRoute({
    也可能什么都没有（新设备、清过缓存），只能等 useKb 解析出来 */
 /* **逐条写出来，不用工厂函数**：工厂里的 path 是 string，类型系统认不出
    字面量，别处 `redirect({ to: "/graph" })` 就通不过。啰嗦换类型安全 */
-const openRedirect = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/open",
-  component: () => <KbRedirect page="open" />,
-});
-
 const usageRedirect = createRoute({
   getParentRoute: () => appRoute,
   path: "/usage",
@@ -344,10 +346,15 @@ const routeTree = rootRoute.addChildren([
   designLabRoute,
   docsIndexRoute,
   docsRoute,
-  accountShellRoute.addChildren([accountRoute, myKbsRoute, tokensRoute, adminRoute]),
+  accountShellRoute.addChildren([
+    accountRoute,
+    myKbsRoute,
+    openRoute,
+    tokensRoute,
+    adminRoute,
+  ]),
   appRoute.addChildren([
     indexRoute,
-    openRedirect,
     usageRedirect,
     legacyHomeRoute,
     legacyGraphRoute,

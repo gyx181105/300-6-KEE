@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { curl, debugCall, payload } from "./openApi";
 
-describe("Open platform console", () => {
+describe("Access token console", () => {
   it("sends only relevant parameters", () => {
     expect(payload("search", " a ", 2, 64, true)).toEqual({
       query: "a",

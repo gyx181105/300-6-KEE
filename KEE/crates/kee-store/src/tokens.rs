@@ -10,8 +10,8 @@
 //! 「这串字符对应谁、这枚令牌准他干到哪一步」，**准不准他碰某个库仍旧由
 //! `access::require_kb` 判**，一行都不用改。
 
-use chrono::{DateTime, Utc};
-use kee_core::models::TokenView;
+use chrono::{DateTime, Duration, FixedOffset, NaiveDate, Utc};
+use kee_core::models::{TokenDay, TokenView};
 use kee_core::{AppError, AppResult};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -212,9 +212,25 @@ async fn issue_inner(
     Ok((view, plain))
 }
 
+const CURVE_DAYS: i64 = 14;
+
+fn beijing_today() -> NaiveDate {
+    let tz = FixedOffset::east_opt(8 * 3600).expect("UTC+8");
+    Utc::now().with_timezone(&tz).date_naive()
+}
+
+fn empty_curve(today: NaiveDate) -> Vec<TokenDay> {
+    (0..CURVE_DAYS)
+        .map(|i| TokenDay {
+            day: today - Duration::days(CURVE_DAYS - 1 - i),
+            calls: 0,
+        })
+        .collect()
+}
+
 /// 我发过哪几把。撤销过的也列——**撤过这件事本身要看得见**。
 pub async fn list(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<TokenView>> {
-    Ok(sqlx::query_as(
+    let mut tokens: Vec<TokenView> = sqlx::query_as(
         "SELECT id, name, token_prefix, scope, kb_ids, expires_at,
                 last_used_at, revoked_at, created_at, capabilities, monthly_limit, rotated_at, compat_kb_id,
                 CASE WHEN usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date THEN calls ELSE 0 END AS calls
@@ -222,7 +238,40 @@ pub async fn list(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<TokenView>> {
     )
     .bind(user_id)
     .fetch_all(pool)
-    .await?)
+    .await?;
+    if tokens.is_empty() {
+        return Ok(tokens);
+    }
+    let today = beijing_today();
+    let start = today - Duration::days(CURVE_DAYS - 1);
+    let ids: Vec<Uuid> = tokens.iter().map(|t| t.id).collect();
+    let rows: Vec<(Uuid, NaiveDate, i64)> = sqlx::query_as(
+        "SELECT token_id, (occurred_at AT TIME ZONE 'Asia/Shanghai')::date, count(*)::bigint
+           FROM resource_events
+          WHERE token_id = ANY($1)
+            AND (occurred_at AT TIME ZONE 'Asia/Shanghai')::date >= $2
+            AND coalesce(token_operation, '') <> 'tools'
+          GROUP BY 1, 2",
+    )
+    .bind(&ids)
+    .bind(start)
+    .fetch_all(pool)
+    .await?;
+    let mut by_token = std::collections::HashMap::<Uuid, Vec<TokenDay>>::new();
+    for token in &tokens {
+        by_token.insert(token.id, empty_curve(today));
+    }
+    for (token_id, day, calls) in rows {
+        if let Some(series) = by_token.get_mut(&token_id) {
+            if let Some(point) = series.iter_mut().find(|p| p.day == day) {
+                point.calls = calls;
+            }
+        }
+    }
+    for token in &mut tokens {
+        token.daily = by_token.remove(&token.id).unwrap_or_else(|| empty_curve(today));
+    }
+    Ok(tokens)
 }
 
 /// 撤一把。**打戳不删行**：删了行，「这把钥匙存在过」就查不到了，

@@ -69,7 +69,7 @@ export function UserMenu({
   kbId?: string;
 }) {
   // Outside the KB shell, resolve the last accessible knowledge base via KbRedirect.
-  const goToKb = (page: "open" | "usage") => {
+  const goToKb = (page: "usage") => {
     setOpen(false);
     if (kbId) navigate({ to: `/kb/$kbId/${page}`, params: { kbId } });
     else navigate({ to: `/${page}` });
@@ -152,7 +152,7 @@ export function UserMenu({
           </DropdownMenuItem>
         </div>
         <div className="border-t border-line py-1">
-          <DropdownMenuItem className={ITEM} onSelect={() => goToKb("open")}>
+          <DropdownMenuItem className={ITEM} onSelect={() => go("/open")}>
             <Code2 size={13} />
             {S.platform.title}
           </DropdownMenuItem>
