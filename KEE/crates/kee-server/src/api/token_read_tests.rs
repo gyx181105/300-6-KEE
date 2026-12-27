@@ -9,6 +9,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 struct Fixture {
+    session: String,
     pool: sqlx::PgPool,
     app: axum::Router,
     org: Uuid,
@@ -65,8 +66,10 @@ impl Fixture {
             &dir.path().join("search"),
         )?);
         let state = AppState::new(pool.clone(), &cfg, search.clone(), "test-only".into());
+        let session = crate::auth::issue_token(&state, reader)?;
         let app = super::router(state, &cfg);
         Ok(Some(Self {
+            session,
             pool,
             app,
             org,
@@ -510,4 +513,93 @@ async fn document_mutations_require_scope_membership_and_editor() -> anyhow::Res
     .await;
     f.cleanup().await?;
     result
+}
+
+#[tokio::test]
+async fn open_platform_http() -> anyhow::Result<()> {
+    let Some(f) = Fixture::new().await? else {
+        return Ok(());
+    };
+    let outcome = async {
+        seed_pushed_and_foreign_sources(&f, &["docs/a.md"]).await?;
+        let keys = format!("/kbs/{}/api-keys", f.kb);
+        let call = |method: Method, path: String, token: String, body: serde_json::Value| {
+            let app = f.app.clone();
+            async move {
+                let req = Request::builder()
+                    .method(method)
+                    .uri(format!("/api/v1{path}"))
+                    .header("authorization", format!("Bearer {token}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))?;
+                let response = app.oneshot(req).await?;
+                let status = response.status();
+                let data = axum::body::to_bytes(response.into_body(), 65536).await?;
+                Ok::<_, anyhow::Error>((status, serde_json::from_slice::<serde_json::Value>(&data)?))
+            }
+        };
+        let (status, issued) = call(
+            Method::POST, keys.clone(), f.session.clone(),
+            json!({"name":"client","scopes":["search","context"],"monthly_limit":2,"expires_in_days":30}),
+        ).await?;
+        anyhow::ensure!(status == StatusCode::OK, "issue {status}");
+        let key = issued["key"].as_str().unwrap().to_owned();
+        let id = issued["id"].as_str().unwrap();
+        let (_, list) = call(Method::GET, keys.clone(), f.session.clone(), json!({})).await?;
+        anyhow::ensure!(!list.to_string().contains(&key));
+        let invoke = |kb: Uuid, mode: &str, secret: &str| {
+            call(Method::POST, format!("/open/kbs/{kb}/{mode}"), secret.to_owned(), json!({"query":"harvest"}))
+        };
+        anyhow::ensure!(invoke(f.other_kb,"search",&key).await?.0 == StatusCode::UNAUTHORIZED);
+        anyhow::ensure!(invoke(f.kb,"ask",&key).await?.0 == StatusCode::FORBIDDEN);
+        anyhow::ensure!(invoke(f.kb,"search",&f.session).await?.0 == StatusCode::UNAUTHORIZED);
+        let (status, hits) = invoke(f.kb,"search",&key).await?;
+        anyhow::ensure!(status == StatusCode::OK && hits["results"][0]["text"] == "harvest notes", "{status}: {hits}");
+        let (_, rotated) = call(Method::POST,format!("{keys}/{id}/rotate"),f.session.clone(),json!({})).await?;
+        let next = rotated["key"].as_str().unwrap();
+        anyhow::ensure!(invoke(f.kb,"search",&key).await?.0 == StatusCode::UNAUTHORIZED);
+        let (_, data) = invoke(f.kb,"context",next).await?;
+        anyhow::ensure!(data["context"] == "[1] harvest notes" && data["citations"][0]["filename"] == "docs/a.md", "{data}");
+        anyhow::ensure!(invoke(f.kb,"search",next).await?.0 == StatusCode::TOO_MANY_REQUESTS);
+        call(Method::DELETE,format!("{keys}/{id}"),f.session.clone(),json!({})).await?;
+        anyhow::ensure!(invoke(f.kb,"context",next).await?.0 == StatusCode::UNAUTHORIZED);
+
+        // Use a local OpenAI-compatible stub. It only answers when the indexed
+        // evidence actually reached the chat client.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let base = format!("http://{}/v1", listener.local_addr()?);
+        let provider = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(|axum::Json(body): axum::Json<serde_json::Value>| async move {
+                let answer = if body["messages"][1]["content"].as_str().unwrap_or("").contains("[1] harvest notes") {
+                    "Harvest [1]"
+                } else {
+                    "Missing context"
+                };
+                axum::Json(json!({"choices":[{"message":{"content":answer}}]}))
+            }),
+        );
+        let server = tokio::spawn(async move { axum::serve(listener, provider).await });
+        sqlx::query("INSERT INTO llm_settings(workspace_id,chat_base_url,chat_model)
+            SELECT workspace_id,$1,'fixture' FROM knowledge_bases WHERE id=$2
+            ON CONFLICT(workspace_id) DO UPDATE SET chat_base_url=$1,chat_model='fixture'")
+            .bind(base).bind(f.kb).execute(&f.pool).await?;
+        let (_, ask) = call(
+            Method::POST, keys, f.session.clone(),
+            json!({"name":"assistant","scopes":["ask"],"expires_in_days":1}),
+        ).await?;
+        let ask_key = ask["key"].as_str().unwrap();
+        let (status, reply) = invoke(f.kb, "ask", ask_key).await?;
+        server.abort();
+        anyhow::ensure!(status == StatusCode::OK && reply["answer"] == "Harvest [1]", "{status}: {reply}");
+        anyhow::ensure!(reply["citations"][0]["chunk_id"] == data["citations"][0]["chunk_id"]);
+        let (_, missing) = call(
+            Method::POST, format!("/open/kbs/{}/ask", f.kb), ask_key.to_owned(),
+            json!({"query":"zxqwvnonexistent"}),
+        ).await?;
+        anyhow::ensure!(missing["empty"] == true && missing["answer"].is_null());
+        Ok(())
+    }.await;
+    f.cleanup().await?;
+    outcome
 }

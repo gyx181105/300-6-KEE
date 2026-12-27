@@ -15,6 +15,7 @@ mod jobs_routes;
 mod kbs;
 mod mapping_routes;
 mod mcp;
+mod open;
 mod members_routes;
 pub mod oidc_routes;
 mod ontology_regression_routes;
@@ -428,6 +429,10 @@ pub fn router(state: AppState, cfg: &AppConfig) -> Router {
         )
         .route("/kbs/{id}/context", get(context_routes::status).put(context_routes::configure))
         .route("/kbs/{id}/context/compare", post(context_routes::compare))
+        .route("/kbs/{id}/api-keys", get(open::list).post(open::issue))
+        .route("/kbs/{id}/api-keys/{key}", axum::routing::delete(open::revoke))
+        .route("/kbs/{id}/api-keys/{key}/rotate", post(open::rotate))
+        .route("/open/kbs/{id}/{action}", post(open::call))
         .route("/kbs/{id}/search", post(search_routes::search))
         .route("/kbs/{id}/chat", post(chat::chat))
         .route("/kbs/{id}/chat/{conversation_id}/stop", post(chat::stop))

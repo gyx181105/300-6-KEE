@@ -14,6 +14,7 @@ import { Chat } from "./pages/Chat";
 import { DocViewer } from "./pages/DocViewer";
 import { DocsPage } from "./pages/Docs";
 import { Home } from "./pages/Home";
+import { OpenPlatform } from "./pages/OpenPlatform";
 import { Graph } from "./pages/Graph";
 import { Library } from "./pages/Library";
 import { Login } from "./pages/Login";
@@ -96,6 +97,12 @@ const searchRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { q?: string } => ({
     q: typeof search.q === "string" ? search.q : undefined,
   }),
+});
+
+const platformRoute = createRoute({
+  getParentRoute: () => kbRoute,
+  path: "open",
+  component: OpenPlatform,
 });
 
 const homeRoute = createRoute({
@@ -334,6 +341,7 @@ const routeTree = rootRoute.addChildren([
       chatRoute.addChildren([chatConversationRoute]),
       searchRoute,
       homeRoute,
+      platformRoute,
       graphRoute,
       docRoute,
       libraryRoute,

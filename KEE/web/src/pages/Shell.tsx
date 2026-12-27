@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import {
   House,
+  Code2,
   Database,
   Library as LibraryIcon,
   ListChecks,
@@ -40,6 +41,7 @@ const TABS = [
   // 本体说「世界上有什么」，数据映射说「这个数在库里怎么算」——挨着放
   { to: "/kb/$kbId/mappings", label: S.mapping.title, Icon: Database },
   // 库设置与其它 tab 同为"当前知识库作用域"，并列于内容导航
+  { to: "/kb/$kbId/open", label: S.platform.title, Icon: Code2 },
   { to: "/kb/$kbId/settings", label: S.nav.settings, Icon: SettingsIcon },
 ] as const;
 

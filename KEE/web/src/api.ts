@@ -60,7 +60,7 @@ function sessionToken(): string | null {
   return sessionStorage.getItem(SESSION_KEY);
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = sessionToken();
   const baseHeaders: Record<string, string> =
     init?.body instanceof FormData
