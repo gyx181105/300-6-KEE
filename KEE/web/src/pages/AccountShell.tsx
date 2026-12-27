@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { usePageTitle } from "../useTitle";
 import {
-  KeyRound,
+  Code2,
   Layers,
   ShieldCheck,
   UserRound,
@@ -79,9 +79,9 @@ export function AccountShell() {
             <Layers size={14} />
             {S.nav.myKbs}
           </Link>
-          <Link to="/account/tokens" className={rail} activeProps={{ className: railActive }}>
-            <KeyRound size={14} />
-            {S.nav.tokens}
+          <Link to="/open" className={rail} activeProps={{ className: railActive }}>
+            <Code2 size={14} />
+            {S.platform.title}
           </Link>
           {me.data.is_admin && (
             <>

@@ -4,14 +4,16 @@ KEE serves every knowledge base as a **Model Context Protocol** server. Any MCP 
 
 ## Get a token
 
-Tokens belong to people, not to bases: **Account → Agents & tokens → Personal access tokens**.
+Tokens belong to people, not to bases: **Avatar → Open platform → Personal access tokens**. Enable MCP explicitly. Existing personal tokens retain MCP access. Legacy open keys cannot use MCP.
 
 | Field | Meaning |
 |---|---|
 | Name | For your own bookkeeping; shows in the token list and in the audit log |
 | Scope | `read` (default) or `write`. Scope is a **ceiling**, not a grant: a token can never do more than its owner can. `remember` needs both — the `write` scope, and editor rights in that base. A viewer's `write` token still cannot record |
-| Knowledge bases | Optional. Leave empty and the token reaches every base its owner can open; pick some to narrow it |
+| Knowledge bases | Select specific bases or explicitly allow all current and future accessible bases |
 | Expires in | 90 days by default |
+
+The monthly limit is shared across authorized bases, REST and MCP tool calls. Discovery is free. Rotation preserves the limit, current usage and expiry.
 
 The token value (`utp_pat_…`) is shown **once**, when it is issued. Revoking it takes effect on the next call.
 

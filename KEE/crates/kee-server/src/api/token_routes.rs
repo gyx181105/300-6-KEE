@@ -3,12 +3,12 @@
 //! **走的是账户级路由,不是知识库级**——令牌属于人,而人可以进好几个库。
 //! 哪几个库归令牌自己的 `kb_ids` 管,那是收窄,不是授权。
 
-use axum::extract::{Path, State};
 use axum::Json;
+use axum::extract::{Path, State};
 use chrono::{DateTime, Duration, Utc};
+use kee_core::{AppError, AppResult};
 use serde::Deserialize;
 use serde_json::json;
-use kee_core::{AppError, AppResult};
 use uuid::Uuid;
 
 use crate::auth::AuthUser;
@@ -16,7 +16,11 @@ use crate::error::ApiResult;
 use crate::state::AppState;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct IssueReq {
+    #[serde(default = "default_caps")]
+    capabilities: Vec<String>,
+    monthly_limit: Option<i64>,
     pub name: String,
     /// read | write。缺省只读——要让 agent 写进账本,得显式勾
     #[serde(default = "default_scope")]
@@ -27,6 +31,9 @@ pub struct IssueReq {
     /// 多少天后过期。缺省 90 天;显式给 0 表示不过期
     #[serde(default = "default_days")]
     pub expires_in_days: i64,
+}
+fn default_caps() -> Vec<String> {
+    vec!["rest".into(), "mcp".into()]
 }
 fn default_scope() -> String {
     "read".into()
@@ -65,15 +72,20 @@ pub async fn issue(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
     Json(req): Json<IssueReq>,
-) -> ApiResult<Json<serde_json::Value>> {
+) -> ApiResult<Secret> {
     let expires_at = token_expires_at(Utc::now(), req.expires_in_days)?;
-    let (view, plain) = kee_store::tokens::issue(
+    let (view, plain) = kee_store::tokens::issue_with_policy(
         &state.pool,
         user.id,
         &req.name,
         &req.scope,
         req.kb_ids.as_deref(),
         expires_at,
+        kee_store::tokens::Policy {
+            capabilities: req.capabilities,
+            monthly_limit: req.monthly_limit,
+            compat_kb_id: None,
+        },
     )
     .await?;
     let _ = kee_store::audit::record(
@@ -83,11 +95,79 @@ pub async fn issue(
         "token.issued",
         "personal_token",
         Some(view.id),
-        json!({ "name": view.name, "scope": view.scope }),
+        json!({ "name": view.name, "scope": view.scope, "capabilities":view.capabilities,"monthly_limit":view.monthly_limit }),
     )
     .await;
     // `token` 这个字段只在这里出现一次。列表接口永远给不出它
-    Ok(Json(json!({ "token": plain, "info": view })))
+    Ok((
+        [("cache-control", "no-store")],
+        Json(json!({ "token": plain, "info": view })),
+    ))
+}
+
+type Secret = ([(&'static str, &'static str); 1], Json<serde_json::Value>);
+
+pub async fn rotate(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Secret> {
+    let token = kee_store::tokens::rotate(&state.pool, user.id, id, None).await?;
+    let _ = kee_store::audit::record(
+        &state.pool,
+        None,
+        user.id,
+        "token.rotated",
+        "personal_token",
+        Some(id),
+        json!({}),
+    )
+    .await;
+    Ok((
+        [("cache-control", "no-store")],
+        Json(json!({"token":token,"id":id})),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Update {
+    capabilities: Vec<String>,
+    // Required even when null so an omitted field cannot remove a spending cap.
+    monthly_limit: serde_json::Value,
+}
+
+pub async fn update_policy(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<Uuid>,
+    Json(req): Json<Update>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let monthly_limit = serde_json::from_value::<Option<i64>>(req.monthly_limit)
+        .map_err(|_| AppError::invalid("bad_token_policy", "Expected integer or null"))?;
+    let detail = json!({"capabilities":req.capabilities,"monthly_limit":monthly_limit});
+    kee_store::tokens::set_policy(
+        &state.pool,
+        user.id,
+        id,
+        kee_store::tokens::Policy {
+            capabilities: req.capabilities,
+            monthly_limit,
+            compat_kb_id: None,
+        },
+    )
+    .await?;
+    let _ = kee_store::audit::record(
+        &state.pool,
+        None,
+        user.id,
+        "token.policy",
+        "personal_token",
+        Some(id),
+        detail,
+    )
+    .await;
+    Ok(Json(json!({"ok":true})))
 }
 
 pub async fn list(

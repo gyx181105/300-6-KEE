@@ -158,6 +158,11 @@ impl Fixture {
     }
 
     async fn cleanup(self) -> anyhow::Result<()> {
+        // The deletion record references its author with ON DELETE RESTRICT.
+        sqlx::query("DELETE FROM document_deletions WHERE deleted_by = $1")
+            .bind(self.reader)
+            .execute(&self.pool)
+            .await?;
         sqlx::query("DELETE FROM organizations WHERE id = $1")
             .bind(self.org)
             .execute(&self.pool)
@@ -545,6 +550,11 @@ async fn open_platform_http() -> anyhow::Result<()> {
         anyhow::ensure!(status == StatusCode::OK, "issue {status}");
         let key = issued["key"].as_str().unwrap().to_owned();
         let id = issued["id"].as_str().unwrap();
+        anyhow::ensure!(key.starts_with("utp_pat_"));
+        // Simulate a pre-upgrade digest after migration 0138.
+        let key=format!("kee_sk_{}","2".repeat(64));
+        sqlx::query("UPDATE personal_tokens SET token_hash=encode(sha256(convert_to($1,'UTF8')),'hex'),token_prefix=left($1,15) WHERE id=$2")
+            .bind(&key).bind(Uuid::parse_str(id)?).execute(&f.pool).await?;
         let (_, list) = call(Method::GET, keys.clone(), f.session.clone(), json!({})).await?;
         anyhow::ensure!(!list.to_string().contains(&key));
         let discover = |kb: Uuid, secret: &str, suffix: &str| {
@@ -567,6 +577,8 @@ async fn open_platform_http() -> anyhow::Result<()> {
         anyhow::ensure!(status == StatusCode::OK && hits["results"][0]["text"] == "harvest notes", "{status}: {hits}");
         let (_, rotated) = call(Method::POST,format!("{keys}/{id}/rotate"),f.session.clone(),json!({})).await?;
         let next = rotated["key"].as_str().unwrap();
+        anyhow::ensure!(next.starts_with("utp_pat_"));
+        anyhow::ensure!(f.send(Method::GET,&format!("/kbs/{}/documents",f.kb),next).await? == StatusCode::UNAUTHORIZED);
         anyhow::ensure!(invoke(f.kb,"search",&key).await?.0 == StatusCode::UNAUTHORIZED);
         anyhow::ensure!(discover(f.kb, &key, "").await?.0 == StatusCode::UNAUTHORIZED);
         let (_, data) = invoke(f.kb,"context",next).await?;
@@ -578,6 +590,39 @@ async fn open_platform_http() -> anyhow::Result<()> {
         anyhow::ensure!(invoke(f.kb,"context",next).await?.0 == StatusCode::UNAUTHORIZED);
 
         anyhow::ensure!(discover(f.kb, next, "").await?.0 == StatusCode::UNAUTHORIZED);
+        let old_pat=f.read_token(f.kb).await;
+        anyhow::ensure!(invoke(f.kb,"ask",&old_pat).await?.0==StatusCode::FORBIDDEN);
+        let (status, issued)=call(Method::POST,"/me/tokens".into(),f.session.clone(),
+            json!({"name":"cross-protocol","capabilities":["mcp","search","rest"],"kb_ids":[f.kb,f.other_kb],"monthly_limit":3})).await?;
+        anyhow::ensure!(status==StatusCode::OK);
+        let pat=issued["token"].as_str().unwrap();
+        let tid=issued["info"]["id"].as_str().unwrap();
+        let mcp = |method:&str, token:&str|call(Method::POST,format!("/kbs/{}/mcp",f.kb),token.to_owned(),
+            json!({"jsonrpc":"2.0","id":1,"method":method,"params":{"name":"search_chunks","arguments":{"query":"harvest"}}}));
+        anyhow::ensure!(mcp("tools/list",pat).await?.0==StatusCode::OK);
+        anyhow::ensure!(discover(f.other_kb,pat,"").await?.1["total"]==1);
+        anyhow::ensure!(invoke(f.kb,"search",pat).await?.0==StatusCode::OK);
+        anyhow::ensure!(f.send(Method::GET,&format!("/kbs/{}/documents/access",f.other_kb),pat).await?==StatusCode::OK);
+        let (status, result)=mcp("tools/call",pat).await?;
+        anyhow::ensure!(status==StatusCode::OK && result["result"]["isError"]==false,"{status} {result}");
+        anyhow::ensure!(invoke(f.other_kb,"search",pat).await?.0==StatusCode::TOO_MANY_REQUESTS);
+        let url=format!("/me/tokens/{tid}");
+        let (_,rot)=call(Method::POST,format!("{url}/rotate"),f.session.clone(),json!({})).await?;
+        let replacement=rot["token"].as_str().unwrap();
+        anyhow::ensure!(discover(f.kb,pat,"").await?.0==StatusCode::UNAUTHORIZED);
+        anyhow::ensure!(mcp("tools/call",replacement).await?.0==StatusCode::TOO_MANY_REQUESTS);
+        let (status,_)=call(Method::PATCH,url.clone(),f.session.clone(),json!({"capabilities":["context"],"monthly_limit":4})).await?;
+        anyhow::ensure!(status==StatusCode::OK);
+        anyhow::ensure!(mcp("tools/list",replacement).await?.0!=StatusCode::OK);
+        anyhow::ensure!(invoke(f.kb,"context",replacement).await?.0==StatusCode::OK);
+        let count:i64=sqlx::query_scalar("SELECT calls FROM personal_tokens WHERE id=$1").bind(Uuid::parse_str(tid)?).fetch_one(&f.pool).await?;
+        anyhow::ensure!(count==4);
+        let credited:i64=sqlx::query_scalar("SELECT count(*) FROM resource_events WHERE token_id=$1 AND actor_id=$2 AND status=200")
+            .bind(Uuid::parse_str(tid)?).bind(f.reader).fetch_one(&f.pool).await?;
+        anyhow::ensure!(credited>=4);
+        call(Method::DELETE,url,f.session.clone(),json!({})).await?;
+        anyhow::ensure!(discover(f.kb,replacement,"").await?.0==StatusCode::UNAUTHORIZED);
+
         // Use a local OpenAI-compatible stub. It only answers when the indexed
         // evidence actually reached the chat client.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;

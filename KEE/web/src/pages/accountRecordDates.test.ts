@@ -35,6 +35,7 @@ describe("record moments on the account pages", () => {
   it("dates tokens by the reader's calendar, not by UTC", () => {
     // 10 月 16 日早上 07:30 发的 30 天令牌，11 月 15 日 07:30 到期，07:45 用过
     const laptop: TokenView = {
+      capabilities: ["rest","mcp"], calls: 0, monthly_limit: null, rotated_at: null, compat_kb_id: null,
       id: "t1", name: "laptop", token_prefix: "utp_pat_ab12", scope: "read", kb_ids: null,
       created_at: "2026-10-15T23:30:00Z", expires_at: "2026-11-14T23:30:00Z",
       last_used_at: "2026-10-15T23:45:00Z", revoked_at: null,

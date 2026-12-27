@@ -1811,6 +1811,11 @@ pub struct DocumentPage {
 /// 明文只在 `tokens::issue` 返回的那一次存在，库里只有哈希。
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
 pub struct TokenView {
+    pub capabilities: Vec<String>,
+    pub monthly_limit: Option<i64>,
+    pub calls: i64,
+    pub rotated_at: Option<DateTime<Utc>>,
+    pub compat_kb_id: Option<Uuid>,
     pub id: Uuid,
     pub name: String,
     /// 给人认的那一小截（`utp_pat_ab12`）。够对上配置文件里那一串，

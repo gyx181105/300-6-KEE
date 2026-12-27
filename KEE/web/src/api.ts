@@ -102,7 +102,15 @@ export interface User {
 
 /** 个人访问令牌（0014）：给 MCP 客户端的长命钥匙，以发它的人的身份行事。
  *  有效权限 = 这个人的角色 ∩ scope；`kb_ids` 为空 = 这个人能进的全部库。 */
-export interface TokenView {
+export type Capability = "search" | "context" | "ask" | "rest" | "mcp";
+export interface TokenPolicy {
+  capabilities: Capability[];
+  monthly_limit: number | null;
+}
+export interface TokenView extends TokenPolicy {
+  calls: number;
+  rotated_at: string | null;
+  compat_kb_id: string | null;
   id: string;
   name: string;
   /** 给人认的那一小截（`utp_pat_ab12`），够对上配置文件里那一串，又不足以复原 */
@@ -1832,7 +1840,7 @@ export const api = {
   /** 我发过的个人令牌（0014）。撤销过的也在——撤过这件事本身要看得见 */
   tokens: () => request<{ tokens: TokenView[] }>("/api/v1/me/tokens"),
   /** 发一枚。**明文只在这一次的响应里**，列表永远给不出它 */
-  issueToken: (body: {
+  issueToken: (body: TokenPolicy & {
     name: string;
     scope: "read" | "write";
     /** 缺省 = 这个人能进的全部库 */
@@ -1844,6 +1852,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  rotateToken: (id:string) => request<{id:string;token:string}>(`/api/v1/me/tokens/${id}/rotate`, {method:"POST"}),
+  changeToken: (id:string, body:TokenPolicy) => request<{ok:boolean}>(`/api/v1/me/tokens/${id}`, {method:"PATCH",body:JSON.stringify(body)}),
   revokeToken: (tokenId: string) =>
     request<{ ok: boolean }>(`/api/v1/me/tokens/${tokenId}`, { method: "DELETE" }),
   workspaces: () => request<Workspace[]>("/api/v1/workspaces"),

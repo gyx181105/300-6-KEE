@@ -1,18 +1,5 @@
 export const modes = ["search", "context", "ask"] as const;
 export type Mode = (typeof modes)[number];
-export type KeyInfo = {
-  id: string;
-  name: string;
-  prefix: string;
-  scopes: Mode[];
-  monthly_limit: number | null;
-  calls: number;
-  expires_at: string;
-  last_used_at: string | null;
-  expired: boolean;
-  revoked_at: string | null;
-};
-
 export function payload(
   mode: Mode,
   query: string,

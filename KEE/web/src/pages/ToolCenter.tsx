@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+
 import { Blocks, Code2, Play } from "lucide-react";
 import { S } from "../i18n";
 import { Button, Input, Textarea } from "../ui";
@@ -38,12 +38,13 @@ function Code({ title, text }: { title: string; text: string }) {
 }
 
 type Props = {
+  manage: () => void;
   kb: string;
   credential: string;
   setKey: (v: string) => void;
   refresh: () => void;
 };
-export function ToolCenter({ kb, credential, setKey, refresh }: Props) {
+export function ToolCenter({ kb, credential, setKey, refresh, manage }: Props) {
   const [data, setData] = useState<Catalog>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -101,7 +102,7 @@ export function ToolCenter({ kb, credential, setKey, refresh }: Props) {
           <div className="min-w-0 w-full sm:flex-1">
             <Input
               type="password"
-              aria-label="API Key"
+              aria-label={S.nav.tokens}
               autoComplete="off"
               disabled={busy || running}
               value={credential}
@@ -188,7 +189,7 @@ export function ToolCenter({ kb, credential, setKey, refresh }: Props) {
             />
           </section>
         )}
-        <Examples kb={kb} data={data} />
+        <Examples manage={manage} kb={kb} data={data} />
       </div>
     </div>
   );
@@ -327,7 +328,15 @@ function Simulation({
 }
 
 const tabs = ["Tools", "Python", "JavaScript", "MCP"] as const;
-function Examples({ kb, data }: { kb: string; data?: Catalog }) {
+function Examples({
+  kb,
+  data,
+  manage,
+}: {
+  kb: string;
+  data?: Catalog;
+  manage: () => void;
+}) {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Tools");
   const [provider, setProvider] = useState<Provider>("OpenAI");
   const endpoint =
@@ -358,9 +367,9 @@ function Examples({ kb, data }: { kb: string; data?: Catalog }) {
       {tab === "MCP" ? (
         <>
           <p className={hint}>{t.mcp}</p>
-          <Link to="/account/tokens" className="u-link">
+          <Button onClick={manage} size="sm">
             {t.pat}
-          </Link>
+          </Button>
           <Code
             title="Streamable HTTP"
             text={mcpExample(location.origin, kb)}

@@ -14,7 +14,6 @@ import {
   Languages,
   Code2,
   ChartPie,
-  KeyRound,
   Layers,
   Monitor,
   Moon,
@@ -156,13 +155,6 @@ export function UserMenu({
           <DropdownMenuItem className={ITEM} onSelect={() => goToKb("open")}>
             <Code2 size={13} />
             {S.platform.title}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className={ITEM}
-            onSelect={() => go("/account/tokens")}
-          >
-            <KeyRound size={13} />
-            {S.nav.tokens}
           </DropdownMenuItem>
           {user.is_admin && (
             <DropdownMenuItem className={ITEM} onSelect={() => go("/admin")}>

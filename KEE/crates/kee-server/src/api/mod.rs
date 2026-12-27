@@ -253,8 +253,12 @@ pub fn router(state: AppState, cfg: &AppConfig) -> Router {
             get(token_routes::list).post(token_routes::issue),
         )
         .route(
+            "/me/tokens/{token_id}/rotate",
+            post(token_routes::rotate),
+        )
+        .route(
             "/me/tokens/{token_id}",
-            axum::routing::delete(token_routes::revoke),
+            axum::routing::delete(token_routes::revoke).patch(token_routes::update_policy),
         )
         .route(
             "/kbs/{id}/mappings",

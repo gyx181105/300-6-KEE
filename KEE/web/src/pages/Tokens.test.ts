@@ -9,6 +9,7 @@ afterAll(() => vi.unstubAllGlobals());
 
 const kbs = [{ id: "general", name: "General" }, { id: "research", name: "Research" }];
 const info: TokenView = {
+  capabilities:["rest","mcp"],calls:0,rotated_at:null,monthly_limit:null,compat_kb_id:null,
   id: "token", name: "Agent", token_prefix: "utp_pat_test", scope: "read", kb_ids: null,
   created_at: "2026-10-21T00:00:00Z", expires_at: null, last_used_at: null, revoked_at: null,
 };
@@ -22,4 +23,11 @@ it.each([
     token: "utp_pat_test", info: { ...info, kb_ids: allowed }, kbs, preferredKbId: "research",
   }));
   expect(html).toContain(`https://kee.test/api/v1/kbs/${expected}/mcp`);
+});
+
+it("does not suggest MCP for a tools-only token", () => {
+  const html = renderToStaticMarkup(createElement(IssuedBody, {
+    token: "utp_pat_test", info: {...info, capabilities:["context"]}, kbs,
+  }));
+  expect(html).not.toContain("mcpServers");
 });

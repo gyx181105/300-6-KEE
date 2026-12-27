@@ -93,6 +93,7 @@ async fn authorize(
         .ok_or(kee_core::AppError::Unauthorized)?;
     let auth = kee_store::tokens::authenticate(&state.pool, raw.trim()).await?;
     // 令牌的范围：限定过库的，够不着别的
+    auth.require("mcp")?;
     if !auth.covers(kb_id) {
         return Err(kee_core::AppError::Forbidden);
     }
@@ -176,6 +177,7 @@ pub async fn handle(
 ) -> ApiResult<Json<Value>> {
     let (user, auth, kb, can_write) = authorize(&state, &headers, kb_id).await?;
     crate::meter::enter(&state.pool,user.org_id).await?;
+    crate::meter::attribute(&auth, "mcp");
     let id = req.get("id").cloned();
     let method = req.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = req.get("params").cloned().unwrap_or(json!({}));
@@ -227,6 +229,8 @@ pub async fn handle(
             ) {
                 Err((text, step)) => tools::ToolResult::new(text, step).error(),
                 Ok(args) => {
+                    auth.admit(&state.pool, "mcp").await?;
+                    crate::meter::attribute(&auth, name);
                     // `mounted_sources` 仍旧空着：`query_data` 没放出来，给了也没人用。
                     // `can_write` 不再写死 false——它现在是令牌与角色一起算出来的
                     let ctx = ToolCtx {

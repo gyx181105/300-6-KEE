@@ -11,10 +11,10 @@
 //! `access::require_kb` 判**，一行都不用改。
 
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
-use sqlx::PgPool;
 use kee_core::models::TokenView;
 use kee_core::{AppError, AppResult};
+use sha2::{Digest, Sha256};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 /// 明文令牌的前缀。与 `sources.ingest_token` 的 `utp_` 区分开——
@@ -25,6 +25,8 @@ const SHOWN: usize = 16;
 
 /// 校验通过后拿到的东西：谁，以及这枚令牌准他干到哪一步。
 pub struct Authenticated {
+    pub capabilities: Vec<String>,
+    digest: String,
     pub user_id: Uuid,
     pub token_id: Uuid,
     /// read | write
@@ -87,8 +89,94 @@ pub async fn issue_on(
     kb_ids: Option<&[Uuid]>,
     expires_at: Option<DateTime<Utc>>,
 ) -> AppResult<(TokenView, String)> {
+    issue_inner(conn, user_id, name, scope, kb_ids, expires_at, None).await
+}
+
+fn fresh() -> String {
+    format!(
+        "{PREFIX}{}{}",
+        Uuid::new_v4().simple(),
+        Uuid::new_v4().simple()
+    )
+}
+
+pub const LEGACY_PREFIX: &str = "kee_sk_";
+pub const OPEN_MODES: [&str; 3] = ["search", "context", "ask"];
+
+pub struct Policy {
+    pub capabilities: Vec<String>,
+    pub monthly_limit: Option<i64>,
+    pub compat_kb_id: Option<Uuid>,
+}
+impl Policy {
+    pub fn validate(&self) -> AppResult<()> {
+        let caps = &self.capabilities;
+        if caps.is_empty()
+            || caps.len() > 5
+            || caps.iter().enumerate().any(|(i, s)| {
+                caps[..i].contains(s)
+                    || !(OPEN_MODES.contains(&s.as_str())
+                        || (self.compat_kb_id.is_none() && matches!(s.as_str(), "rest" | "mcp")))
+            })
+            || self
+                .monthly_limit
+                .is_some_and(|n| !(1..=1_000_000_000).contains(&n))
+        {
+            return Err(AppError::invalid(
+                "bad_token_policy",
+                "Invalid capabilities or monthly limit",
+            ));
+        }
+        Ok(())
+    }
+}
+
+pub async fn issue_with_policy(
+    pool: &PgPool,
+    user_id: Uuid,
+    name: &str,
+    scope: &str,
+    kb_ids: Option<&[Uuid]>,
+    expires_at: Option<DateTime<Utc>>,
+    policy: Policy,
+) -> AppResult<(TokenView, String)> {
+    policy.validate()?;
+    let mut conn = pool.acquire().await?;
+    issue_inner(
+        &mut conn,
+        user_id,
+        name,
+        scope,
+        kb_ids,
+        expires_at,
+        Some(policy),
+    )
+    .await
+}
+
+async fn issue_inner(
+    conn: &mut sqlx::PgConnection,
+    user_id: Uuid,
+    name: &str,
+    scope: &str,
+    kb_ids: Option<&[Uuid]>,
+    expires_at: Option<DateTime<Utc>>,
+    policy: Option<Policy>,
+) -> AppResult<(TokenView, String)> {
+    let policy = policy.unwrap_or_else(|| Policy {
+        capabilities: vec!["rest".into(), "mcp".into()],
+        monthly_limit: None,
+        compat_kb_id: None,
+    });
     let name = name.trim();
-    if name.is_empty() || name.chars().count() > 64 {
+    if name.is_empty()
+        || name.chars().count()
+            > (if policy.compat_kb_id.is_some() {
+                80
+            } else {
+                64
+            })
+    {
         return AppResult::Err(AppError::invalid(
             "bad_token_name",
             "Token name must be 1-64 characters",
@@ -102,18 +190,14 @@ pub async fn issue_on(
     }
     // 两个 v4 拼起来 ≈ 244 位熵。与 `new_ingest_token` 同一个做法，
     // 换个前缀是为了在日志里分得清
-    let plain = format!(
-        "{PREFIX}{}{}",
-        Uuid::new_v4().simple(),
-        Uuid::new_v4().simple()
-    );
+    let plain = fresh();
     let id = Uuid::now_v7();
     let view: TokenView = sqlx::query_as(
         "INSERT INTO personal_tokens
-             (id, user_id, name, token_hash, token_prefix, scope, kb_ids, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             (id, user_id, name, token_hash, token_prefix, scope, kb_ids, expires_at, capabilities, monthly_limit, compat_kb_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8,$9,$10,$11)
          RETURNING id, name, token_prefix, scope, kb_ids, expires_at,
-                   last_used_at, revoked_at, created_at",
+                   last_used_at, revoked_at, created_at, capabilities, monthly_limit, calls, rotated_at, compat_kb_id",
     )
     .bind(id)
     .bind(user_id)
@@ -122,7 +206,7 @@ pub async fn issue_on(
     .bind(&plain[..SHOWN])
     .bind(scope)
     .bind(kb_ids)
-    .bind(expires_at)
+    .bind(expires_at).bind(&policy.capabilities).bind(policy.monthly_limit).bind(policy.compat_kb_id)
     .fetch_one(conn)
     .await?;
     Ok((view, plain))
@@ -132,7 +216,8 @@ pub async fn issue_on(
 pub async fn list(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<TokenView>> {
     Ok(sqlx::query_as(
         "SELECT id, name, token_prefix, scope, kb_ids, expires_at,
-                last_used_at, revoked_at, created_at
+                last_used_at, revoked_at, created_at, capabilities, monthly_limit, rotated_at, compat_kb_id,
+                CASE WHEN usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date THEN calls ELSE 0 END AS calls
            FROM personal_tokens WHERE user_id = $1 ORDER BY created_at DESC",
     )
     .bind(user_id)
@@ -166,26 +251,129 @@ pub async fn revoke(pool: &PgPool, user_id: Uuid, token_id: Uuid) -> AppResult<(
 /// 顺手写 `last_used_at`：撤销之前人要答得出「这把还在用吗」，
 /// 没有这个数没人敢撤。
 pub async fn authenticate(pool: &PgPool, plain: &str) -> AppResult<Authenticated> {
-    if !plain.starts_with(PREFIX) {
+    let auth = resolve(pool, plain).await?;
+    if !plain.starts_with(PREFIX) || !auth.capabilities.iter().any(|s| s == "rest" || s == "mcp") {
         return Err(AppError::Unauthorized);
     }
-    let row: Option<(Uuid, Uuid, String, Option<Vec<Uuid>>)> = sqlx::query_as(
+    Ok(auth)
+}
+
+pub async fn resolve(pool: &PgPool, plain: &str) -> AppResult<Authenticated> {
+    if !plain.starts_with(PREFIX) && !plain.starts_with(LEGACY_PREFIX) {
+        return Err(AppError::Unauthorized);
+    }
+    let digest = hash(plain);
+    let row: Option<(Uuid, Uuid, String, Option<Vec<Uuid>>, Vec<String>)> = sqlx::query_as(
         "UPDATE personal_tokens SET last_used_at = now()
           WHERE token_hash = $1
             AND revoked_at IS NULL
             AND (expires_at IS NULL OR expires_at > now())
-        RETURNING id, user_id, scope, kb_ids",
+        RETURNING id, user_id, scope, kb_ids, capabilities",
     )
-    .bind(hash(plain))
+    .bind(&digest)
     .fetch_optional(pool)
     .await?;
-    let Some((token_id, user_id, scope, kb_ids)) = row else {
+    let Some((token_id, user_id, scope, kb_ids, capabilities)) = row else {
         return Err(AppError::Unauthorized);
     };
     Ok(Authenticated {
+        digest,
+        capabilities,
         user_id,
         token_id,
         scope,
         kb_ids,
     })
+}
+
+impl Authenticated {
+    pub fn require(&self, cap: &str) -> AppResult<()> {
+        if self.capabilities.iter().any(|s| s == cap) {
+            return Ok(());
+        }
+        Err(AppError::CodedForbidden {
+            code: "key_scope_denied",
+            message: "Token does not permit this operation".into(),
+        })
+    }
+
+    // One row per application, shared by all its KBs and protocols. Recheck
+    // the secret and capability under the lock, including after rotation.
+    pub async fn admit(&self, pool: &PgPool, cap: &str) -> AppResult<()> {
+        self.require(cap)?;
+        let n=sqlx::query("UPDATE personal_tokens SET
+            calls=CASE WHEN usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date THEN calls+1 ELSE 1 END,
+            usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date
+            WHERE id=$1 AND token_hash=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())
+            AND $3=ANY(capabilities) AND (monthly_limit IS NULL OR calls<monthly_limit
+                OR usage_month<>date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date)")
+            .bind(self.token_id).bind(&self.digest).bind(cap).execute(pool).await?;
+        if n.rows_affected() == 0 {
+            return Err(AppError::CodedForbidden {
+                code: "quota_exceeded",
+                message: "quota_api_key_monthly".into(),
+            });
+        }
+        Ok(())
+    }
+}
+
+pub async fn rotate(
+    pool: &PgPool,
+    owner: Uuid,
+    id: Uuid,
+    compat_kb: Option<Uuid>,
+) -> AppResult<String> {
+    let plain = fresh();
+    let n=sqlx::query("UPDATE personal_tokens SET token_hash=$3,token_prefix=$4,rotated_at=now()
+        WHERE user_id=$1 AND id=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())
+        AND ($5::uuid IS NULL OR compat_kb_id=$5)")
+        .bind(owner).bind(id).bind(hash(&plain)).bind(&plain[..SHOWN]).bind(compat_kb)
+        .execute(pool).await?;
+    if n.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(plain)
+}
+
+pub async fn set_policy(pool: &PgPool, owner: Uuid, id: Uuid, mut policy: Policy) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    let row:(Option<Uuid>,)=sqlx::query_as("SELECT compat_kb_id FROM personal_tokens
+        WHERE user_id=$1 AND id=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE")
+        .bind(owner).bind(id).fetch_optional(&mut *tx).await?.ok_or(AppError::NotFound)?;
+    policy.compat_kb_id = row.0;
+    policy.validate()?;
+    sqlx::query("UPDATE personal_tokens SET capabilities=$2, monthly_limit=$3 WHERE id=$1")
+        .bind(id)
+        .bind(policy.capabilities)
+        .bind(policy.monthly_limit)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod policy_tests {
+    use super::*;
+    #[test]
+    fn validate_policy() {
+        let mut p = Policy {
+            capabilities: vec!["search".into()],
+            monthly_limit: Some(1),
+            compat_kb_id: Some(Uuid::nil()),
+        };
+        assert!(p.validate().is_ok());
+        p.capabilities.push("rest".into());
+        assert!(p.validate().is_err());
+        p.compat_kb_id = None;
+        assert!(p.validate().is_ok());
+        p.monthly_limit = Some(0);
+        assert!(p.validate().is_err());
+        p.monthly_limit = None;
+        for caps in [vec![], vec!["ask", "ask"], vec!["unknown"]] {
+            p.capabilities = caps.into_iter().map(str::to_owned).collect();
+            assert!(p.validate().is_err());
+        }
+    }
 }

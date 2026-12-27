@@ -1,4 +1,4 @@
-//! Separate credentials for application calls. Management requires a real session.
+//! Personal tokens and a backwards-compatible management facade for former keys.
 //! Never fall back to a browser cookie when testing a key.
 use crate::{auth::AuthUser, error::ApiResult, llm_util, meter, retrieval, state::AppState};
 use axum::{
@@ -8,23 +8,11 @@ use axum::{
 };
 use kee_core::{AppError, AppResult, models::Role};
 use kee_llm::ChatMessage;
+use kee_store::tokens::{self, OPEN_MODES as MODES};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-const MODES: [&str; 3] = ["search", "context", "ask"];
-const PREFIX: &str = "kee_sk_";
-fn new_key() -> String {
-    format!(
-        "{PREFIX}{}{}",
-        Uuid::new_v4().simple(),
-        Uuid::new_v4().simple()
-    )
-}
-fn hash(key: &str) -> Vec<u8> {
-    Sha256::digest(key.as_bytes()).to_vec()
-}
 fn secret(key: String, id: Uuid) -> ([(&'static str, &'static str); 1], Json<Value>) {
     (
         [("cache-control", "no-store")],
@@ -74,12 +62,21 @@ pub async fn issue(
 ) -> ApiResult<Secret> {
     req.validate()?;
     kee_store::access::require_kb(&st.pool, &user, kb, Role::Viewer).await?;
-    let key = new_key();
-    let id = Uuid::now_v7();
-    sqlx::query("INSERT INTO open_api_keys(id,kb_id,user_id,name,prefix,digest,scopes,monthly_limit,expires_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,now()+make_interval(days=>$9))")
-      .bind(id).bind(kb).bind(user.id).bind(req.name.trim()).bind(&key[..15]).bind(hash(&key))
-      .bind(&req.scopes).bind(req.monthly_limit).bind(req.expires_in_days).execute(&st.pool).await?;
+    let (view, key) = tokens::issue_with_policy(
+        &st.pool,
+        user.id,
+        &req.name,
+        "read",
+        Some(&[kb]),
+        Some(chrono::Utc::now() + chrono::Duration::days(i64::from(req.expires_in_days))),
+        tokens::Policy {
+            capabilities: req.scopes.clone(),
+            monthly_limit: req.monthly_limit,
+            compat_kb_id: Some(kb),
+        },
+    )
+    .await?;
+    let id = view.id;
     let _ = kee_store::audit::record(
         &st.pool,
         Some(kb),
@@ -100,10 +97,10 @@ pub async fn list(
 ) -> ApiResult<Json<Value>> {
     kee_store::access::require_kb(&st.pool, &user, kb, Role::Viewer).await?;
     let keys=sqlx::query_scalar::<_,Value>("SELECT to_jsonb(v) FROM (
-        SELECT id,name,prefix,scopes,monthly_limit,created_at,expires_at,last_used_at,rotated_at,revoked_at,
+        SELECT id,name,token_prefix AS prefix,capabilities AS scopes,monthly_limit,created_at,expires_at,last_used_at,rotated_at,revoked_at,
         expires_at<=now() AS expired,
         CASE WHEN usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date THEN calls ELSE 0 END AS calls
-        FROM open_api_keys WHERE user_id=$1 AND kb_id=$2 ORDER BY created_at DESC
+        FROM personal_tokens WHERE user_id=$1 AND compat_kb_id=$2 ORDER BY created_at DESC
     ) v").bind(user.id).bind(kb).fetch_all(&st.pool).await?;
     Ok(Json(json!({"keys":keys})))
 }
@@ -114,21 +111,7 @@ pub async fn rotate(
     Path((kb, id)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<Secret> {
     kee_store::access::require_kb(&st.pool, &user, kb, Role::Viewer).await?;
-    let key = new_key();
-    let changed = sqlx::query(
-        "UPDATE open_api_keys SET digest=$4,prefix=$5,rotated_at=now()
-        WHERE user_id=$1 AND kb_id=$2 AND id=$3 AND revoked_at IS NULL AND expires_at>now()",
-    )
-    .bind(user.id)
-    .bind(kb)
-    .bind(id)
-    .bind(hash(&key))
-    .bind(&key[..15])
-    .execute(&st.pool)
-    .await?;
-    if changed.rows_affected() == 0 {
-        return Err(AppError::NotFound.into());
-    }
+    let key = tokens::rotate(&st.pool, user.id, id, Some(kb)).await?;
     let _ = kee_store::audit::record(
         &st.pool,
         Some(kb),
@@ -148,8 +131,8 @@ pub async fn revoke(
     Path((kb, id)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<Json<Value>> {
     let changed = sqlx::query(
-        "UPDATE open_api_keys SET revoked_at=now()
-        WHERE user_id=$1 AND kb_id=$2 AND id=$3 AND revoked_at IS NULL",
+        "UPDATE personal_tokens SET revoked_at=now()
+        WHERE user_id=$1 AND compat_kb_id=$2 AND id=$3 AND revoked_at IS NULL",
     )
     .bind(user.id)
     .bind(kb)
@@ -206,21 +189,14 @@ fn bearer(headers: &HeaderMap) -> AppResult<&str> {
         .and_then(|s| s.split_once(' '))
         .ok_or(AppError::Unauthorized)?;
     if !scheme.eq_ignore_ascii_case("bearer")
-        || !key.starts_with(PREFIX)
-        || key.len() != PREFIX.len() + 64
+        || ![tokens::PREFIX, tokens::LEGACY_PREFIX]
+            .iter()
+            .any(|prefix| key.starts_with(prefix) && key.len() == prefix.len() + 64)
     {
         return Err(AppError::Unauthorized);
     }
     Ok(key)
 }
-
-// Recheck the same digest under the row lock. Rotation does not reset usage.
-// Count admitted attempts, including empty searches and upstream failures.
-const ADMIT:&str="UPDATE open_api_keys SET
-    calls=CASE WHEN usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date THEN calls+1 ELSE 1 END,
-    usage_month=date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date,last_used_at=now()
-    WHERE digest=$1 AND kb_id=$2 AND revoked_at IS NULL AND expires_at>now() AND $3=ANY(scopes)
-    AND (monthly_limit IS NULL OR calls<monthly_limit OR usage_month<>date_trunc('month',now() AT TIME ZONE 'Asia/Shanghai')::date)";
 
 fn pack(hits: &[retrieval::ScoredChunk], budget: usize, limit: usize) -> (String, Vec<Value>) {
     let mut context = String::new();
@@ -268,35 +244,22 @@ fn pack(hits: &[retrieval::ScoredChunk], budget: usize, limit: usize) -> (String
     (context, sources)
 }
 
-struct Access {
-    digest: Vec<u8>,
-    scopes: Vec<String>,
-    workspace_id: Uuid,
-}
-
-// Both discovery and execution check the current owner and KB membership.
-// Only execution consumes a key call (ADMIT rechecks the key under a row lock).
-async fn authorize(st: &AppState, kb: Uuid, headers: &HeaderMap) -> AppResult<Access> {
-    let digest = hash(bearer(headers)?);
-    let (owner, scopes): (Uuid, Vec<String>) = sqlx::query_as(
-        "SELECT user_id,scopes FROM open_api_keys
-         WHERE digest=$1 AND kb_id=$2 AND revoked_at IS NULL AND expires_at>now()",
-    )
-    .bind(&digest)
-    .bind(kb)
-    .fetch_optional(&st.pool)
-    .await?
-    .ok_or(AppError::Unauthorized)?;
-    let user = kee_store::accounts::find_user_by_id(&st.pool, owner)
+async fn authorize(
+    st: &AppState,
+    kb: Uuid,
+    headers: &HeaderMap,
+) -> AppResult<(tokens::Authenticated, Uuid)> {
+    let auth = tokens::resolve(&st.pool, bearer(headers)?).await?;
+    if !auth.covers(kb) {
+        return Err(AppError::Unauthorized);
+    }
+    let user = kee_store::accounts::find_user_by_id(&st.pool, auth.user_id)
         .await?
         .ok_or(AppError::Unauthorized)?;
     let base = kee_store::access::require_kb(&st.pool, &user, kb, Role::Viewer).await?;
     meter::enter(&st.pool, user.org_id).await?;
-    Ok(Access {
-        digest,
-        scopes,
-        workspace_id: base.workspace_id,
-    })
+    meter::attribute(&auth, "tools");
+    Ok((auth, base.workspace_id))
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -369,10 +332,10 @@ pub async fn discover(
     headers: HeaderMap,
     axum::extract::Query(q): axum::extract::Query<Discovery>,
 ) -> ApiResult<([(&'static str, &'static str); 1], Json<Value>)> {
-    let access = authorize(&st, kb, &headers).await?;
+    let (access, _) = authorize(&st, kb, &headers).await?;
     Ok((
         [("cache-control", "private, no-store")],
-        Json(catalog(kb, &access.scopes, q.format)),
+        Json(catalog(kb, &access.capabilities, q.format)),
     ))
 }
 
@@ -385,18 +348,9 @@ pub async fn call(
     if !MODES.contains(&mode.as_str()) {
         return Err(AppError::NotFound.into());
     }
-    let Access {
-        digest,
-        scopes,
-        workspace_id,
-    } = authorize(&st, kb, &headers).await?;
-    if !scopes.contains(&mode) {
-        return Err(AppError::CodedForbidden {
-            code: "key_scope_denied",
-            message: "API key does not permit this operation".into(),
-        }
-        .into());
-    }
+    let (auth, workspace_id) = authorize(&st, kb, &headers).await?;
+    meter::attribute(&auth, &mode);
+    auth.require(&mode)?;
     let (k, budget) = req.validate()?;
     let chat = if mode == "ask" {
         let s = kee_store::settings::get(&st.pool, workspace_id)
@@ -412,15 +366,7 @@ pub async fn call(
     } else {
         None
     };
-    let admitted = sqlx::query(ADMIT)
-        .bind(&digest)
-        .bind(kb)
-        .bind(&mode)
-        .execute(&st.pool)
-        .await?;
-    if admitted.rows_affected() == 0 {
-        return Err(meter::exceeded("api_key_monthly").into());
-    }
+    auth.admit(&st.pool, &mode).await?;
     let query = req.query.trim();
     let opts = retrieval::SearchOpts {
         top_k: if mode == "search" { k } else { k * 2 },
@@ -498,16 +444,17 @@ mod tests {
         }
     }
     #[test]
-    fn keys_are_separate() {
+    fn bearer_requires_a_token_not_a_cookie() {
         let mut h = HeaderMap::new();
         h.insert("cookie", "kee_token=example".parse().unwrap());
         assert!(bearer(&h).is_err());
         h.insert("authorization", "Bearer utp_pat_other".parse().unwrap());
         assert!(bearer(&h).is_err());
-        let k = new_key();
-        h.insert("authorization", format!("Bearer {k}").parse().unwrap());
-        assert_eq!(bearer(&h).unwrap(), k);
-        assert_ne!(hash(&k), hash(&new_key()));
+        for prefix in [tokens::PREFIX, tokens::LEGACY_PREFIX] {
+            let k = format!("{prefix}{}", "a".repeat(64));
+            h.insert("authorization", format!("Bearer {k}").parse().unwrap());
+            assert_eq!(bearer(&h).unwrap(), k);
+        }
     }
     #[test]
     fn scoped_issue() {

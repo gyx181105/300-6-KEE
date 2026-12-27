@@ -168,7 +168,6 @@ describe("knowledge base shortcuts in the user menu", () => {
     expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/open" });
     action(menu, S.nav.admin)();
     expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/admin" });
-    action(menu, S.nav.tokens)();
-    expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/account/tokens" });
+    expect(() => action(menu, S.nav.tokens)).toThrow("Missing action");
   });
 });

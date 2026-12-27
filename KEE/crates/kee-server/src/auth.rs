@@ -137,8 +137,14 @@ pub(crate) fn decode_user_id(state: &AppState, token: &str) -> Result<Uuid, AppE
     Ok(data.claims.sub)
 }
 
-/// 请求带来的凭据：Cookie `kee_token` 优先，其次 `Authorization: Bearer`。
+/// 显式应用令牌优先，避免登录 Cookie 绕过应用权限。
 fn presented_credential(parts: &Parts) -> Result<String, AppError> {
+    if let Some(value)=parts.headers.get(axum::http::header::AUTHORIZATION)
+        .and_then(|v|v.to_str().ok()).and_then(|v|v.split_once(' '))
+        .filter(|(scheme,_)|scheme.eq_ignore_ascii_case("bearer")).map(|(_,s)|s.trim())
+        .filter(|s|s.starts_with(kee_store::tokens::PREFIX)||s.starts_with(kee_store::tokens::LEGACY_PREFIX)) {
+        return Ok(value.to_owned());
+    }
     CookieJar::from_headers(&parts.headers)
         .get(COOKIE_NAME)
         .map(|c| c.value().to_string())
@@ -211,6 +217,10 @@ impl FromRequestParts<AppState> for SessionOrToken {
             .await?
             .ok_or(AppError::Unauthorized)?;
         crate::meter::enter(&state.pool,user.org_id).await?;
+        if let Some(token) = &pat {
+            crate::meter::attribute(token, "rest");
+            token.admit(&state.pool, "rest").await?;
+        }
         Ok(Self { user, pat })
     }
 }

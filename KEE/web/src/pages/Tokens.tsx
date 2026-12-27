@@ -1,13 +1,7 @@
-/* 个人访问令牌页（docs/decisions/0014，0016 的 A2）。
-   令牌属于人、以人的身份行事：有效权限 = 角色 ∩ scope，`kb_ids` 只收窄不授权。
-   服务端三个端点早就在（发放 / 列表 / 撤销），缺的只是这一页——没有它，
-   MCP 对用户就是「有 API、配不了」。
-   明文只在发放那一次的响应里出现，所以这一页的重心是那一刻：把令牌和一段可复制的
-   客户端配置一起端出来，人复制完点「完成」，之后列表里只剩前缀。 */
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, KeyRound, Plus } from "lucide-react";
-import { api, type TokenView } from "../api";
+import { api, type Capability, type TokenView } from "../api";
 import { S } from "../i18n";
 import { useKb } from "../kb";
 import {
@@ -17,20 +11,14 @@ import {
   Dropdown,
   Field,
   Input,
-  Loading,
+  Checkbox,
+  DangerConfirm,
   MultiSearchSelect,
-  PageHeader,
   RadioGroup,
-  Table,
-  TBody,
-  Td,
-  Th,
-  THead,
-  Tr,
   buttonLike,
   localDate,
 } from "../ui";
-import { toast } from "../toast";
+
 import { copyAndSay } from "../clipboard";
 import { kbOptions } from "./kbGroups";
 
@@ -39,10 +27,11 @@ const EXPIRY_CHOICES = [30, 90, 365, 0] as const;
 /** Claude Code / Claude Desktop 一族的 Streamable HTTP 写法。每个库一个端点（0014：
  *  令牌限定到库，端点也按库分），所以片段里要把库选出来 */
 function mcpSnippet(kbId: string, kbName: string, token: string): string {
-  const slug = kbName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "kb";
+  const slug =
+    kbName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "kb";
   const cfg = {
     mcpServers: {
       [`kee-${slug}`]: {
@@ -58,7 +47,9 @@ function mcpSnippet(kbId: string, kbName: string, token: string): string {
 function CopyButton({ text, small }: { text: string; small?: boolean }) {
   const [done, setDone] = useState(false);
   return (
-    <Button variant="secondary" size="sm"
+    <Button
+      variant="secondary"
+      size="sm"
       className={buttonLike("ghost", small ? "sm" : "md")}
       onClick={async () => {
         // 复制成了才换成「已复制」。从前先换字再复制，在 http 打开的页面上什么也没
@@ -92,9 +83,10 @@ export function IssuedBody({
     ? kbs.filter((k) => info.kb_ids!.includes(k.id))
     : kbs;
   const [pickedKbId, setPickedKbId] = useState<string>();
-  const kb = candidates.find((k) => k.id === pickedKbId)
-    ?? candidates.find((k) => k.id === preferredKbId)
-    ?? candidates[0];
+  const kb =
+    candidates.find((k) => k.id === pickedKbId) ??
+    candidates.find((k) => k.id === preferredKbId) ??
+    candidates[0];
   const kbId = kb?.id ?? "";
   const snippet = kb ? mcpSnippet(kb.id, kb.name, token) : "";
   return (
@@ -106,294 +98,458 @@ export function IssuedBody({
         <CopyButton text={token} />
       </div>
 
-      <div className="mt-6 flex items-baseline justify-between gap-3 flex-wrap">
-        <div className="text-body font-medium text-ink">{S.account.mcpTitle}</div>
-        {candidates.length > 1 && (
-          <span className="flex items-center gap-2 text-small text-ink-2">
-            {S.account.mcpBase}
-            <Dropdown
-              size="sm"
-              className="w-40"
-              value={kbId}
-              onChange={setPickedKbId}
-              options={candidates.map((k) => ({ value: k.id, label: k.name }))}
-            />
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-small text-ink-2">{S.account.mcpHint}</p>
-      <div className="mt-2 relative">
-        <pre className="rounded-panel bg-well px-3 py-2 font-mono text-small text-ink-2 overflow-x-auto u-scroll">
-          {snippet}
-        </pre>
-        <div className="absolute top-1.5 right-1.5">
-          <CopyButton text={snippet} small />
-        </div>
-      </div>
+      {info.capabilities.includes("mcp") && kb && (
+        <>
+          <div className="mt-6 flex items-baseline justify-between gap-3 flex-wrap">
+            <div className="text-body font-medium text-ink">
+              {S.account.mcpTitle}
+            </div>
+            {candidates.length > 1 && (
+              <span className="flex items-center gap-2 text-small text-ink-2">
+                {S.account.mcpBase}
+                <Dropdown
+                  size="sm"
+                  className="w-40"
+                  value={kbId}
+                  onChange={setPickedKbId}
+                  options={candidates.map((k) => ({
+                    value: k.id,
+                    label: k.name,
+                  }))}
+                />
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-small text-ink-2">{S.account.mcpHint}</p>
+          <div className="mt-2 relative">
+            <pre className="rounded-panel bg-well px-3 py-2 font-mono text-small text-ink-2 overflow-x-auto u-scroll">
+              {snippet}
+            </pre>
+            <div className="absolute top-1.5 right-1.5">
+              <CopyButton text={snippet} small />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function TokenRow({
-  t,
-  kbName,
-  busy,
-  onRevoke,
-}: {
-  t: TokenView;
-  kbName: (id: string) => string;
-  busy: boolean;
-  onRevoke: () => void;
-}) {
-  // 撤销不可撤回，但代价只是重发一枚——轻确认（二次点击），不做打字解锁
-  const [arm, setArm] = useState(false);
-  const revoked = !!t.revoked_at;
-  const bases = t.kb_ids?.length
-    ? t.kb_ids.map(kbName).join(" · ")
-    : S.account.allBases;
-  return (
-    <Tr className={revoked ? "opacity-55" : undefined}>
-      <Td>
-        <div className="flex items-center gap-2">
-          <KeyRound size={13} className="shrink-0 text-ink-2" />
-          <span className="truncate text-body text-ink">{t.name}</span>
-          <code className="shrink-0 font-mono text-fine text-ink-2">
-            {t.token_prefix}…
-          </code>
-        </div>
-      </Td>
-      <Td>
-        <Chip tone={t.scope === "write" ? "warn" : "neutral"}>
-          {t.scope === "write" ? S.account.scopeWrite : S.account.scopeRead}
-        </Chip>
-      </Td>
-      <Td className="text-small text-ink-2" title={bases}>
-        {t.kb_ids?.length ? S.account.nBases(t.kb_ids.length) : S.account.allBases}
-      </Td>
-      <Td className="u-num text-small text-ink-2">
-        {t.last_used_at ? localDate(t.last_used_at) : S.account.neverUsed}
-      </Td>
-      <Td className="u-num text-small text-ink-2">
-        {t.expires_at ? localDate(t.expires_at) : S.account.noExpiry}
-      </Td>
-      <Td className="u-num text-small text-ink-2">{localDate(t.created_at)}</Td>
-      <Td className="text-right">
-        {revoked ? (
-          <Chip tone="danger">{S.account.revokedOn(localDate(t.revoked_at!))}</Chip>
-        ) : arm ? (
-          <Button variant="danger" size="sm"
-            disabled={busy}
-            onClick={onRevoke}
-            onBlur={() => setArm(false)}
-          >
-            {S.account.revokeConfirm}
-          </Button>
-        ) : (
-          <Button variant="secondary" size="sm"
-            disabled={busy}
-            onClick={() => setArm(true)}
-          >
-            {S.account.revoke}
-          </Button>
-        )}
-      </Td>
-    </Tr>
-  );
-}
+const t = S.platform;
+const a = S.account;
+const labels = {
+  search: "Search",
+  context: "Context",
+  ask: "Ask",
+  rest: "REST",
+  mcp: "MCP",
+};
+const permissions: Capability[] = ["search", "context", "ask", "rest", "mcp"];
+type Props = {
+  current?: string;
+  useSecret?: (key: string, dest: "tools" | "debug") => void;
+  clearKey?: () => void;
+};
+type Pending = { action: "rotate" | "revoke"; item: TokenView };
 
-export function Tokens() {
-  const queryClient = useQueryClient();
+export function Tokens({ current, useSecret, clearKey }: Props) {
+  const client = useQueryClient();
   const { kb, kbs } = useKb();
   const list = useQuery({ queryKey: ["tokens"], queryFn: api.tokens });
-
-  // 发令牌是个动作，不是这一页的常驻内容：表单住在弹窗里，页面上只有名单
-  const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState<Pending>();
+  const [form, setForm] = useState<"new" | TokenView>();
+  const [issued, setIssued] = useState<{ token: string; info: TokenView }>();
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"read" | "write">("read");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [days, setDays] = useState<number>(90);
-  const [issued, setIssued] = useState<{ token: string; info: TokenView } | null>(null);
-
-  const issue = useMutation({
-    mutationFn: () =>
-      api.issueToken({
-        name: name.trim(),
-        scope,
-        kb_ids: picked.size ? Array.from(picked) : null,
-        expires_in_days: days,
-      }),
-    onSuccess: (res) => {
-      // 同一个窗口换一副内容：发完立刻是"把它抄走"，明文只有这一次
-      setIssued(res);
-      setName("");
-      setPicked(new Set());
-      queryClient.invalidateQueries({ queryKey: ["tokens"] });
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-  const revoke = useMutation({
-    mutationFn: (id: string) => api.revokeToken(id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["tokens"] }),
-    onError: (e) => toast.error((e as Error).message),
-  });
-
-  const kbName = useMemo(() => {
-    const m = new Map(kbs.map((k) => [k.id, k.name]));
-    return (id: string) => m.get(id) ?? id.slice(0, 8);
-  }, [kbs]);
-
-  if (list.isPending) return <Loading>{S.nav.loading}</Loading>;
-  // 活的在前、按新到旧；撤销过的沉底但仍然列着——撤过这件事本身要看得见
-  const rows = [...(list.data?.tokens ?? [])].sort((a, b) => {
-    if (!!a.revoked_at !== !!b.revoked_at) return a.revoked_at ? 1 : -1;
-    return b.created_at.localeCompare(a.created_at);
-  });
-
-  const close = () => {
-    setCreating(false);
-    setIssued(null);
-  };
-
+  const [days, setDays] = useState(90);
+  const [ids, setIds] = useState<string[]>([]);
+  const [all, setAll] = useState(false);
+  const [caps, setCaps] = useState<Capability[]>([]);
+  const [limit, setLimit] = useState("");
+  const preferred = current ?? kb?.id;
+  const edit = form && form !== "new" ? form : undefined;
+  const available =
+    issued &&
+    preferred &&
+    (!issued.info.kb_ids || issued.info.kb_ids.includes(preferred)) &&
+    issued.info.capabilities.some((x) =>
+      ["search", "context", "ask"].includes(x),
+    );
+  const canSave =
+    caps.length > 0 &&
+    (limit === "" ||
+      (Number.isInteger(+limit) && +limit >= 1 && +limit <= 1e9)) &&
+    (!!edit || (name.trim() && (all || ids.length > 0)));
+  function start(item?: TokenView) {
+    setError("");
+    setName(item?.name ?? "");
+    setDays(90);
+    setScope(item?.scope ?? "read");
+    setIds(item?.kb_ids ?? (preferred ? [preferred] : []));
+    setAll(!!item && item.kb_ids === null);
+    setCaps(item?.capabilities ?? ["search", "context"]);
+    setLimit(item?.monthly_limit?.toString() ?? "");
+    setForm(item ?? "new");
+  }
+  async function submit() {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      if (pending) {
+        const { action, item } = pending;
+        setPending(undefined);
+        if (action === "rotate") {
+          const { token } = await api.rotateToken(item.id);
+          setIssued({ token, info: item });
+        } else await api.revokeToken(item.id);
+        clearKey?.();
+      } else if (form && canSave) {
+        const policy = {
+          capabilities: caps,
+          monthly_limit: limit ? Number(limit) : null,
+        };
+        if (edit) {
+          await api.changeToken(edit.id, policy);
+          clearKey?.();
+        } else {
+          setIssued(
+            await api.issueToken({
+              ...policy,
+              name: name.trim(),
+              scope:
+                caps.includes("rest") || caps.includes("mcp") ? scope : "read",
+              kb_ids: all ? null : ids,
+              expires_in_days: days,
+            }),
+          );
+        }
+        setForm(undefined);
+      }
+      await client.invalidateQueries({ queryKey: ["tokens"] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rows = [...(list.data?.tokens ?? [])].sort(
+    (x, y) => Number(!!x.revoked_at) - Number(!!y.revoked_at),
+  );
+  const bases = (item: TokenView) =>
+    item.kb_ids === null
+      ? a.allBases
+      : item.kb_ids
+          .map((id) => kbs.find((k) => k.id === id)?.name ?? id.slice(0, 8))
+          .join(" · ");
   return (
-    <div className="px-8 py-6">
-      {/* 与管理页同一副身材：内容居中限宽，行长不随窗口拉长 */}
-      <div className="mx-auto w-full max-w-4xl">
-        <PageHeader
-          title={S.account.tokensTitle}
-          sub={S.account.tokensHint}
-          actions={
-            <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-              <Plus size={12} />
-              {S.account.newToken}
-            </Button>
+    <section
+      className={
+        current ? "space-y-4" : "space-y-4 mx-auto max-w-5xl p-6 text-body"
+      }
+    >
+      <header className="flex flex-wrap gap-3 justify-between items-center">
+        <h2 className="text-title font-semibold">{a.tokensTitle}</h2>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            busy={list.isFetching}
+            onClick={() => list.refetch()}
+          >
+            {t.refresh}
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => start()}
+          >
+            <Plus size={14} />
+            {a.issueToken}
+          </Button>
+        </div>
+      </header>
+      <p className="text-small text-ink-2">
+        {current && S.pat.instructions} {S.pat.shared}
+      </p>
+      {list.isPending && <p>{S.nav.loading}</p>}
+      {list.isError && <p role="alert">{list.error.message}</p>}
+      {!form && error && <p role="alert">{error}</p>}
+      {list.data && !rows.length && (
+        <p className="rounded-panel border border-line p-6 text-ink-2">
+          {a.noTokens}
+        </p>
+      )}
+      {rows.map((item) => {
+        const expired =
+          item.expires_at && Date.parse(item.expires_at) <= Date.now();
+        return (
+          <article
+            key={item.id}
+            className="rounded-panel bg-surface border border-line px-4 py-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <KeyRound size={15} />
+              <strong className="break-all">{item.name}</strong>
+              <code className="text-small text-ink-2">
+                {item.token_prefix}…
+              </code>
+              <Chip tone={item.scope === "write" ? "warn" : "neutral"}>
+                {item.scope === "write" ? a.scopeWrite : a.scopeRead}
+              </Chip>
+              <span className="ml-auto text-small">
+                {item.revoked_at
+                  ? t.revoked
+                  : expired
+                    ? t.expired
+                    : t.active}
+              </span>
+            </div>
+            <p className="text-small break-words">
+              {bases(item)} ·{" "}
+              {item.capabilities.map((c) => labels[c]).join(" / ")}
+            </p>
+            {item.compat_kb_id && (
+              <p className="text-small text-ink-2">{S.pat.legacy}</p>
+            )}
+            <div className="flex gap-3 flex-wrap items-center text-small text-ink-2">
+              <span className="text-ink">
+                {t.month} {item.calls} / {item.monthly_limit ?? "∞"}
+              </span>
+              <span>
+                {item.last_used_at
+                  ? a.lastUsed(localDate(item.last_used_at))
+                  : a.neverUsed}
+              </span>
+              <span>
+                {item.expires_at
+                  ? a.expiresOn(localDate(item.expires_at))
+                  : a.noExpiry}
+              </span>
+              <span>{a.createdOn(localDate(item.created_at))}</span>
+              {item.revoked_at && <span>{a.revokedOn(localDate(item.revoked_at))}</span>}
+              {!item.revoked_at && !expired && (
+                <div className="ml-auto flex flex-wrap gap-2">
+                  <Button size="sm" disabled={busy} onClick={() => start(item)}>
+                    {S.pat.edit}
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setPending({ item, action: "rotate" })}
+                  >
+                    {t.rotate}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setPending({ item, action: "revoke" })}
+                  >
+                    {t.revoke}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+      {pending && (
+        <DangerConfirm
+          title={t[pending.action] + " · " + pending.item.name}
+          hint={
+            pending.action === "rotate" ? S.pat.rotateWarn : S.pat.revokeWarn
           }
+          cancelLabel={a.cancel}
+          confirmLabel={t[pending.action]}
+          onConfirm={submit}
+          onCancel={() => setPending(undefined)}
         />
-
-        {rows.length === 0 ? (
-          <div className="glass rounded-panel p-8 text-center text-body text-ink-2">
-            {S.account.noTokens}
-          </div>
-        ) : (
-          <div className="glass rounded-panel overflow-hidden">
-            <Table>
-              <THead>
-                <Tr>
-                  <Th>{S.account.tokenName}</Th>
-                  <Th>{S.account.tokenScope}</Th>
-                  <Th>{S.account.tokenKbs}</Th>
-                  <Th>{S.account.colLastUsed}</Th>
-                  <Th>{S.account.tokenExpires}</Th>
-                  <Th>{S.account.colCreated}</Th>
-                  <Th />
-                </Tr>
-              </THead>
-              <TBody>
-                {rows.map((t) => (
-                  <TokenRow
-                    key={t.id}
-                    t={t}
-                    kbName={kbName}
-                    busy={revoke.isPending && revoke.variables === t.id}
-                    onRevoke={() => revoke.mutate(t.id)}
-                  />
-                ))}
-              </TBody>
-            </Table>
-          </div>
-        )}
-
-        {/* 一个窗口两副内容：先是表单，发出来之后是那一枚明文。中间不关窗——
-            关掉就再也看不到它了 */}
-        <Dialog
-          open={creating || !!issued}
-          onOpenChange={(o) => !o && close()}
-          width={issued ? "lg" : "md"}
-          closeLabel={S.ui.close}
-          title={issued ? S.account.issuedTitle : S.account.newToken}
-          description={issued ? S.account.issuedHint : undefined}
-          footer={
-            issued ? (
-              <Button variant="primary" size="sm" onClick={close}>
-                {S.account.tokenDone}
-              </Button>
-            ) : (
-              <>
-                <Button variant="secondary" size="sm" onClick={close}>
-                  {S.account.cancel}
-                </Button>
-                <Button variant="primary" size="sm"
-                  disabled={!name.trim() || issue.isPending}
-                  onClick={() => issue.mutate()}
-                >
-                  {S.account.issueToken}
-                </Button>
-              </>
-            )
+      )}
+      <Dialog
+        open={!!form || !!issued}
+        onOpenChange={(v) => {
+          if (!v && !busy) {
+            setForm(undefined);
+            setIssued(undefined);
+            setError("");
           }
-        >
-          {issued ? (
-            <IssuedBody token={issued.token} info={issued.info} kbs={kbs} preferredKbId={kb?.id} />
+        }}
+        title={
+          issued
+            ? a.issuedTitle
+            : edit
+              ? S.pat.edit + " · " + edit.name
+              : a.issueToken
+        }
+        description={issued ? t.once : edit ? S.pat.saveWarn : undefined}
+        width="lg"
+        closeLabel={S.ui.close}
+        footer={
+          issued ? (
+            <>
+              {available && useSecret && (
+                <>
+                  <Button
+                    size="sm"
+                    onClick={() => useSecret(issued.token, "tools")}
+                  >
+                    {S.toolHub.use}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => useSecret(issued.token, "debug")}
+                  >
+                    {t.use}
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => setIssued(undefined)}
+              >
+                {a.tokenDone}
+              </Button>
+            </>
           ) : (
-            <div>
-              <Field label={S.account.tokenName}>
-                <Input className="w-full"
-                  autoFocus
-                  placeholder={S.account.tokenNamePlaceholder}
-                  value={name}
-                  maxLength={64}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </Field>
-              {/* 范围与有效期并排：两个都是一眼扫过去就定下来的小选择，
-                  各占一整行只是把这张表拉长 */}
-              <div className="grid grid-cols-2 gap-4">
-                {/* 二选一，且两个选项都要读得到——单选按钮，不是一排按钮 */}
-                <Field label={S.account.tokenScope} hint={S.account.scopeHint}>
-                  <RadioGroup
-                    name="token-scope"
-                    className="flex h-8 flex-row items-center gap-4"
-                    value={scope}
-                    onChange={(v) => setScope(v)}
-                    options={[
-                      { value: "read" as const, label: S.account.scopeRead },
-                      { value: "write" as const, label: S.account.scopeWrite },
-                    ]}
+            <>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  setForm(undefined);
+                  setError("");
+                }}
+              >
+                {a.cancel}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!canSave}
+                busy={busy}
+                onClick={submit}
+              >
+                {edit ? S.pat.save : a.issueToken}
+              </Button>
+            </>
+          )
+        }
+      >
+        {issued ? (
+          <IssuedBody {...issued} kbs={kbs} preferredKbId={preferred} />
+        ) : (
+          <div className="space-y-4">
+            {!edit ? (
+              <>
+                <Field label={t.name}>
+                  <Input
+                    value={name}
+                    maxLength={64}
+                    placeholder={t.example}
+                    onChange={(e) => setName(e.target.value)}
                   />
                 </Field>
-                <Field label={S.account.tokenExpires}>
+                <Field label={a.tokenKbs}>
+                  {!all && (
+                    <MultiSearchSelect
+                      className="w-full"
+                      values={ids}
+                      options={kbOptions(kbs)}
+                      placeholder={a.pickBases}
+                      emptyHint={a.pickBases}
+                      onToggle={(id) =>
+                        setIds(
+                          ids.includes(id)
+                            ? ids.filter((x) => x !== id)
+                            : [...ids, id],
+                        )
+                      }
+                    />
+                  )}
+                  <Checkbox
+                    className="mt-2"
+                    label={S.pat.all}
+                    checked={all}
+                    onChange={setAll}
+                  />
+                </Field>
+                <Field label={a.tokenExpires}>
                   <Dropdown
                     className="w-full"
                     value={String(days)}
                     onChange={(v) => setDays(Number(v))}
                     options={EXPIRY_CHOICES.map((d) => ({
                       value: String(d),
-                      label: d === 0 ? S.account.expiresNever : S.account.expiresDays(d),
+                      label: d === 0 ? a.expiresNever : a.expiresDays(d),
                     }))}
                   />
                 </Field>
+              </>
+            ) : (
+              <p>
+                {bases(edit)} ·{" "}
+                {edit.scope === "write" ? a.scopeWrite : a.scopeRead}
+              </p>
+            )}
+            <Field
+              label={t.scope}
+              hint={edit?.compat_kb_id ? S.pat.legacy : S.pat.broad}
+            >
+              <div className="space-y-2">
+                {permissions
+                  .filter(
+                    (c) => !edit?.compat_kb_id || !["rest", "mcp"].includes(c),
+                  )
+                  .map((c) => (
+                    <Checkbox
+                      key={c}
+                      label={
+                        c === "rest" || c === "mcp"
+                          ? S.pat[c]
+                          : labels[c] + " · " + t[c]
+                      }
+                      checked={caps.includes(c)}
+                      onChange={(v) =>
+                        setCaps(v ? [...caps, c] : caps.filter((x) => x !== c))
+                      }
+                    />
+                  ))}
               </div>
-              {/* 库可以很多：搜着选，选中的堆在框上面。芯片墙的高度随库数长，
-                  这个不随。**不再另写一句「不选就是全部」**——控件自己就写着
-                  「All bases」，同一件事说两遍只是把表单拉长 */}
-              <Field label={S.account.tokenKbs} className="mb-0">
-                <MultiSearchSelect
-                  className="w-full"
-                  values={Array.from(picked)}
-                  options={kbOptions(kbs)}
-                  placeholder={S.account.pickBases}
-                  emptyHint={S.account.allBases}
-                  onToggle={(id) => {
-                    const next = new Set(picked);
-                    if (next.has(id)) next.delete(id);
-                    else next.add(id);
-                    setPicked(next);
-                  }}
+            </Field>
+            {!edit && (caps.includes("rest") || caps.includes("mcp")) && (
+              <Field label={a.tokenScope} hint={S.pat.scopeHint}>
+                <RadioGroup
+                  name="token-scope"
+                  className="flex flex-row gap-4"
+                  value={scope}
+                  onChange={setScope}
+                  options={[
+                    { value: "read" as const, label: a.scopeRead },
+                    { value: "write" as const, label: a.scopeWrite },
+                  ]}
                 />
               </Field>
-            </div>
-          )}
-        </Dialog>
-      </div>
-    </div>
+            )}
+            <Field label={t.limit} hint={S.pat.shared}>
+              <Input
+                type="number"
+                min={1}
+                max={1000000000}
+                step={1}
+                placeholder={t.unlimited}
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+              />
+            </Field>
+            {error && <p role="alert">{error}</p>}
+          </div>
+        )}
+      </Dialog>
+    </section>
   );
 }
