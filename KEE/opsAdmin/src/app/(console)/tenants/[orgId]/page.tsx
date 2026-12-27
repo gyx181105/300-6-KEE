@@ -23,7 +23,7 @@ function TenantInner({ orgId }: { orgId: string }) {
     series: Array<Record<string, string | null>>;
   }>(`/api/ops/v1/tenants/${orgId}`);
   if (loading) return <LoadState variant="cards" />;
-  if (error || !data) return <LoadState error={error?.includes("不存在") ? "租户不可用" : error} onRetry={reload} />;
+  if (error || !data) return <LoadState error={error?.includes("不存在") ? "用户不可用" : error} onRetry={reload} />;
   const tenant = data.tenant;
   const limits = data.limits;
   const cards = limits
@@ -103,7 +103,7 @@ function TenantInner({ orgId }: { orgId: string }) {
           <h2 className="ops-h2">检索趋势</h2>
           <FilterBar time="day" granularity={false} />
         </div>
-        <p className="ops-muted">日期只影响本图，按日统计。</p>
+        <p className="ops-muted">日期只影响本图。选择今日时按小时统计，其他区间按日统计。</p>
         <TrendChart data={data.series} series={[{ key: "searches", name: "检索次数" }]} />
       </article>
       <article className="ops-panel" style={{ marginBottom: 17 }}>

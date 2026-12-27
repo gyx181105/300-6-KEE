@@ -4,7 +4,7 @@ import { OpsError } from "./errors";
 import { opsEnv } from "./env";
 import type { ListFilters } from "@/lib/filters";
 import { escapeLike } from "@/lib/filters";
-import { eventWindow, fillCalendar, todayIncomplete } from "@/lib/dates";
+import { eventWindow, fillCalendar, isTodayRange, todayIncomplete } from "@/lib/dates";
 import {
   activeRate,
   asCount,
@@ -24,6 +24,14 @@ function seriesBucketSql(granularity: ListFilters["granularity"]): string {
   if (granularity === "week") return `(date_trunc('week', day::timestamp))::date::text`;
   if (granularity === "month") return `to_char(day, 'YYYY-MM-01')`;
   return `day::text`;
+}
+
+function tenantBucketSql(granularity: ListFilters["granularity"], hourly: boolean): string {
+  if (hourly) return `to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24') || ':00'`;
+  const day = `(created_at AT TIME ZONE 'Asia/Shanghai')::date`;
+  if (granularity === "week") return `(date_trunc('week', ${day}::timestamp))::date::text`;
+  if (granularity === "month") return `to_char(${day}, 'YYYY-MM-01')`;
+  return `${day}::text`;
 }
 
 export async function getOverview(filters: ListFilters) {
@@ -63,17 +71,57 @@ export async function getOverview(filters: ListFilters) {
   const space = await query<{ bytes: string | null; snapped: string | null }>(
     `SELECT coalesce(sum(storage_bytes),0)::text AS bytes, max(snapped_at)::text AS snapped FROM kee_ops.mv_space`,
   );
+  const hourly = isTodayRange(filters.from, filters.to);
   const bucket = seriesBucketSql(filters.granularity);
-  const daily = await query<{ bucket: string; searches: string; model_calls: string; calls: string }>(
-    `SELECT ${bucket} AS bucket,
-            coalesce(sum(searches),0)::text AS searches,
-            coalesce(sum(model_calls),0)::text AS model_calls,
-            coalesce(sum(calls),0)::text AS calls
-       FROM kee_ops.v_daily
-      WHERE day >= $1::date AND day <= $2::date
+  const daily = hourly
+    ? await query<{
+        bucket: string;
+        searches: string;
+        model_calls: string;
+        calls: string;
+        input_tokens: string;
+        output_tokens: string;
+      }>(
+        `SELECT to_char(occurred_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24') || ':00' AS bucket,
+                count(*) FILTER (WHERE kind = 'search')::text AS searches,
+                count(*) FILTER (WHERE kind = 'model')::text AS model_calls,
+                count(*) FILTER (WHERE kind = 'api')::text AS calls,
+                coalesce(sum(input_tokens),0)::text AS input_tokens,
+                coalesce(sum(output_tokens),0)::text AS output_tokens
+           FROM kee_ops.v_events
+          WHERE occurred_at >= $1 AND occurred_at < $2
+          GROUP BY 1
+          ORDER BY 1`,
+        [window.startIso, window.endIso],
+      )
+    : await query<{
+        bucket: string;
+        searches: string;
+        model_calls: string;
+        calls: string;
+        input_tokens: string;
+        output_tokens: string;
+      }>(
+        `SELECT ${bucket} AS bucket,
+                coalesce(sum(searches),0)::text AS searches,
+                coalesce(sum(model_calls),0)::text AS model_calls,
+                coalesce(sum(calls),0)::text AS calls,
+                coalesce(sum(input_tokens),0)::text AS input_tokens,
+                coalesce(sum(output_tokens),0)::text AS output_tokens
+           FROM kee_ops.v_daily
+          WHERE day >= $1::date AND day <= $2::date
+          GROUP BY 1
+          ORDER BY 1`,
+        [filters.from, filters.to],
+      );
+  const userDaily = await query<{ bucket: string; newUsers: string }>(
+    `SELECT ${tenantBucketSql(filters.granularity, hourly)} AS bucket,
+            count(*)::text AS "newUsers"
+       FROM kee_ops.v_tenants
+      WHERE created_at >= $1 AND created_at < $2
       GROUP BY 1
       ORDER BY 1`,
-    [filters.from, filters.to],
+    [window.startIso, window.endIso],
   );
   const coverage = await query<{ start: string | null }>(
     `SELECT min(day)::text AS start FROM kee_ops.v_daily`,
@@ -112,9 +160,16 @@ export async function getOverview(filters: ListFilters) {
     series: fillCalendar(
       filters.from,
       filters.to,
-      filters.granularity,
+      hourly ? "hour" : filters.granularity,
       daily,
       opsEnv().meterCoverageStart ?? coverage[0]?.start ?? null,
+    ),
+    userSeries: fillCalendar(
+      filters.from,
+      filters.to,
+      hourly ? "hour" : filters.granularity,
+      userDaily,
+      null,
     ),
     applications,
     risks: risks.items.slice(0, 10),
@@ -201,7 +256,7 @@ export async function getTenant(orgId: string, filters: ListFilters) {
     `SELECT * FROM kee_ops.v_tenants WHERE org_id = $1`,
     [orgId],
   );
-  if (!tenant[0]) throw new OpsError(404, "NOT_FOUND", "租户不存在");
+  if (!tenant[0]) throw new OpsError(404, "NOT_FOUND", "用户不存在");
   const limits = await query<Record<string, unknown>>(`SELECT * FROM kee_ops.v_limits WHERE org_id = $1`, [orgId]);
   const kbs = await query<Record<string, unknown>>(
     `SELECT kb_id::text AS "kbId", kind, context_level AS "contextLevel",
@@ -217,11 +272,31 @@ export async function getTenant(orgId: string, filters: ListFilters) {
        ORDER BY occurred_at DESC, id DESC LIMIT 50`,
     [orgId],
   );
-  const series = await query<Record<string, string>>(
-    `SELECT day::text AS bucket, searches::text, calls::text, model_calls::text AS "modelCalls"
-       FROM kee_ops.v_daily WHERE org_id = $1 AND day >= $2::date AND day <= $3::date ORDER BY day`,
-    [orgId, filters.from, filters.to],
-  );
+  const hourly = isTodayRange(filters.from, filters.to);
+  const window = eventWindow(filters.from, filters.to);
+  const series = hourly
+    ? fillCalendar(
+        filters.from,
+        filters.to,
+        "hour",
+        await query<Record<string, string>>(
+          `SELECT to_char(occurred_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24') || ':00' AS bucket,
+                  count(*) FILTER (WHERE kind = 'search')::text AS searches,
+                  count(*) FILTER (WHERE kind = 'model')::text AS "modelCalls",
+                  count(*) FILTER (WHERE kind = 'api')::text AS calls
+             FROM kee_ops.v_events
+            WHERE org_id = $1 AND occurred_at >= $2 AND occurred_at < $3
+            GROUP BY 1
+            ORDER BY 1`,
+          [orgId, window.startIso, window.endIso],
+        ),
+        null,
+      )
+    : await query<Record<string, string>>(
+        `SELECT day::text AS bucket, searches::text, calls::text, model_calls::text AS "modelCalls"
+           FROM kee_ops.v_daily WHERE org_id = $1 AND day >= $2::date AND day <= $3::date ORDER BY day`,
+        [orgId, filters.from, filters.to],
+      );
   return { tenant: tenant[0], limits: limits[0] ?? null, kbs, events, series };
 }
 
@@ -242,7 +317,7 @@ export async function getKb(orgId: string, kbId: string) {
       WHERE a.org_id = $1 AND a.kb_id = $2`,
     [orgId, kbId],
   );
-  if (!rows[0]) throw new OpsError(404, "NOT_FOUND", "知识库不属于该租户或不存在");
+  if (!rows[0]) throw new OpsError(404, "NOT_FOUND", "知识库不属于该用户或不存在");
   return rows[0];
 }
 

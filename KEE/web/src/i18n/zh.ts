@@ -1160,7 +1160,7 @@ export const zh: Strings = {
     tabMembers: "用户",
     tabKbs: "知识库",
     tenants: {
-      title: "租户管理", name: "组织", source: "接入应用", count: "知识库数", status: "状态",
+      title: "用户管理", name: "组织", source: "接入应用", count: "知识库数", status: "状态",
       hint: "仅展示组织信息和知识库数量。资料访问按组织与成员权限隔离。",
       active: "正常", paused: "应用已暂停", disabled: "平台已停用", current: "当前组织",
       enable: "恢复访问", disable: "停用", refresh: "刷新", prev: "上一页", next: "下一页", local: "本地注册",

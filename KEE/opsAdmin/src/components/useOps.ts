@@ -12,6 +12,10 @@ type OpsResult<T> = {
   requestId?: string;
 };
 
+function isAbortError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "name" in error && (error as { name: string }).name === "AbortError";
+}
+
 export function useOps<T>(path: string, enabled = true) {
   const params = useSearchParams();
   const search = params.toString();
@@ -32,15 +36,23 @@ export function useOps<T>(path: string, enabled = true) {
     if (!enabled) return;
     const current = ++seq.current;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 20000);
+    let timedOut = false;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 20000);
     void (async () => {
       try {
         const response = await fetch(`${path}${search ? `?${search}` : ""}`, {
           credentials: "include",
           signal: controller.signal,
         });
-        const body = await response.json().catch(() => null);
-        if (current !== seq.current) return;
+        const body = await response.json().catch((error: unknown) => {
+          if (isAbortError(error)) throw error;
+          return null;
+        });
+        if (cancelled || current !== seq.current) return;
         if (response.status === 401) {
           window.location.href = "/login?reason=expired";
           return;
@@ -58,15 +70,22 @@ export function useOps<T>(path: string, enabled = true) {
           setResult({ key, data: body.data as T, meta: body.meta ?? null });
         }
       } catch (error) {
-        if (current !== seq.current) return;
-        const aborted = error instanceof DOMException && error.name === "AbortError";
-        setResult({ key, data: null, meta: null, error: aborted ? "请求超时，请重试" : "网络中断，请重试" });
+        if (cancelled || current !== seq.current) return;
+        if (isAbortError(error) && !timedOut) return;
+        setResult({
+          key,
+          data: null,
+          meta: null,
+          error: timedOut || isAbortError(error) ? "请求超时，请重试" : "网络中断，请重试",
+        });
       } finally {
         window.clearTimeout(timer);
       }
-    })();
+    })().catch((error: unknown) => {
+      if (!isAbortError(error)) throw error;
+    });
     return () => {
-      controller.abort();
+      cancelled = true;
       window.clearTimeout(timer);
     };
   }, [enabled, key, path, search]);

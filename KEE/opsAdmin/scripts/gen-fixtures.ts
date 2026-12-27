@@ -105,7 +105,7 @@ async function main() {
       ($5, '过期专业版', '2026-10-01T00:00:00+08'),
       ($6, '覆盖完整版', '2026-10-01T00:00:00+08'),
       ($7, '增强加工组织', '2026-12-04T00:00:00+08'),
-      ($8, '=公式租户', '2026-12-05T00:00:00+08')`, ORGS);
+      ($8, '=公式用户', '2026-12-05T00:00:00+08')`, ORGS);
 
     await client.query(
       `INSERT INTO users(id, org_id, email, password_hash, display_name, is_admin) VALUES

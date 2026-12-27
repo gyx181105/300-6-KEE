@@ -8,7 +8,7 @@ import { formatCount, formatStamp } from "@/lib/format";
 
 const OBJECT_LABELS: Record<string, string> = {
   overview: "运营概览",
-  tenants: "租户快照",
+  tenants: "用户快照",
   assets: "知识资产",
   usage: "使用分析",
   resources: "套餐配额",

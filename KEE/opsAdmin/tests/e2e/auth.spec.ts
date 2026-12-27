@@ -24,9 +24,9 @@ test("admin can log in and open overview when credentials are provided", async (
   await page.getByPlaceholder("密码").fill(password!);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page.getByRole("heading", { name: "运营概览" })).toBeVisible();
-  await expect(page.getByText("租户总数")).toBeVisible();
-  await page.getByRole("navigation").getByRole("link", { name: "租户管理", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "租户管理" })).toBeVisible();
+  await expect(page.getByText("用户总数")).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "用户管理", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "用户管理" })).toBeVisible();
   await page.getByRole("navigation").getByRole("link", { name: "知识资产", exact: true }).click();
   await expect(page.getByRole("heading", { name: "知识资产" })).toBeVisible();
   await page.getByRole("navigation").getByRole("link", { name: "使用分析", exact: true }).click();

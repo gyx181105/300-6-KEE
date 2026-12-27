@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   defaultRange,
   eventWindow,
+  elapsedSeries,
   fillCalendar,
   isRangeTooLong,
+  isTodayRange,
   previousComparableRange,
   shanghaiDay,
+  shanghaiHour,
 } from "@/lib/dates";
 
 describe("Shanghai calendar", () => {
@@ -58,6 +61,25 @@ describe("Shanghai calendar", () => {
     expect(filled[0]).toEqual({ bucket: "2026-11-29", searches: null, coverage: "none" });
     expect(filled[1]).toEqual({ bucket: "2026-11-30", searches: null, coverage: "none" });
     expect(filled[2]).toEqual({ bucket: "2026-12-01", searches: "1", coverage: "value" });
+  });
+
+  it("fills today into 24 hourly buckets and leaves future hours empty", () => {
+    const now = new Date("2026-12-27T03:20:00+08:00");
+    expect(shanghaiHour(now)).toBe(3);
+    expect(isTodayRange("2026-12-27", "2026-12-27", now)).toBe(true);
+    const filled = fillCalendar(
+      "2026-12-27",
+      "2026-12-27",
+      "hour",
+      [{ bucket: "2026-12-27 03:00", searches: "2", model_calls: "1" }],
+      "2026-12-25",
+      now,
+    );
+    expect(filled).toHaveLength(24);
+    expect(filled[0]).toEqual({ bucket: "2026-12-27 00:00", searches: "0", coverage: "zero" });
+    expect(filled[3]).toMatchObject({ bucket: "2026-12-27 03:00", searches: "2", coverage: "value" });
+    expect(filled[4]).toEqual({ bucket: "2026-12-27 04:00", searches: null, coverage: "none" });
+    expect(elapsedSeries(filled, now)).toHaveLength(4);
   });
 
   it("compares only equal-length completed ranges", () => {

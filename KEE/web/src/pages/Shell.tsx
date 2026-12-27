@@ -104,7 +104,7 @@ export function Shell() {
         <Wordmark className="u-wordmark-top pl-3" />
         {/* 知识库切换器紧跟字标，中间不画斜杠——它不是面包屑的第二级，就是
             「现在在哪个库」。Workspace 已从概念层折叠为部署级隐形管道
-            （settings/members 仍经它走 API，如 organizations 之于单租户）。
+            （settings/members 仍经它走 API，如 organizations 之于单用户）。
             左边的图标与账户页左栏「Knowledge bases」那一项同一个，说明这一串字
             是库名；中号字与下面的标签同一个字号；箭头贴着名字，不顶到一个固定
             宽度的右边去。

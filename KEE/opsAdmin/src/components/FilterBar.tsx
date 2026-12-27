@@ -2,17 +2,20 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { addDays, defaultRange, dayCount, isRangeTooLong, todayIncomplete } from "@/lib/dates";
+import { addDays, defaultRange, dayCount, isRangeTooLong, isTodayRange, todayIncomplete } from "@/lib/dates";
 import { pageControls } from "@/lib/nav";
 
 const PRESETS = [
+  { id: "today", label: "今日" },
   { id: "7", label: "近 7 天" },
   { id: "30", label: "近 30 天" },
   { id: "90", label: "近 90 天" },
 ] as const;
 
-function rangeFor(days: number) {
+function rangeFor(id: string) {
   const today = defaultRange().to;
+  if (id === "today") return { from: today, to: today };
+  const days = Number(id);
   return { from: addDays(today, 1 - days), to: today };
 }
 
@@ -74,15 +77,17 @@ export function FilterBar({
     }
     const search = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries({ ...next, from: nextFrom, to: nextTo })) search.set(key, value);
-    if (mode === "day") search.set("granularity", "day");
+    if (isTodayRange(nextFrom, nextTo)) search.set("granularity", "hour");
+    else if (mode === "day" || search.get("granularity") === "hour") search.set("granularity", "day");
     search.set("page", "1");
     router.push(`${pathname}?${search.toString()}`);
     setOpen(false);
   }
 
   const today = defaultRange().to;
+  const todayOnly = isTodayRange(from, to);
   const presetActive = PRESETS.find((preset) => {
-    const range = rangeFor(Number(preset.id));
+    const range = rangeFor(preset.id);
     return from === range.from && to === range.to;
   });
 
@@ -90,10 +95,15 @@ export function FilterBar({
     <div className="ops-filter">
       <div className="ops-seg ops-filter-presets">
         {PRESETS.map((preset) => {
-          const range = rangeFor(Number(preset.id));
+          const range = rangeFor(preset.id);
           const active = from === range.from && to === range.to;
           return (
-            <button key={preset.id} type="button" aria-pressed={active} onClick={() => apply(range)}>
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => apply(preset.id === "today" ? { ...range, granularity: "hour" } : range)}
+            >
               {preset.label}
             </button>
           );
@@ -101,12 +111,12 @@ export function FilterBar({
       </div>
       <div className="ops-date-pop" ref={panel}>
         <button type="button" className="ops-outline ops-filter-custom" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          {presetActive ? "自定义日期" : `${from} 至 ${to}`}
+          {presetActive ? "自定义日期" : todayOnly ? "今日" : `${from} 至 ${to}`}
         </button>
         {open ? (
           <div className="ops-date-panel" role="dialog" aria-label="选择日期区间">
             <div className="ops-row" style={{ flexWrap: "wrap" }}>
-              <button type="button" className="ops-outline" onClick={() => apply({ from: today, to: today })}>
+              <button type="button" className="ops-outline" onClick={() => apply({ from: today, to: today, granularity: "hour" })}>
                 今日
               </button>
               <button type="button" className="ops-outline" onClick={() => apply({ from: addDays(today, -1), to: addDays(today, -1) })}>
@@ -152,9 +162,10 @@ export function FilterBar({
           </div>
         ) : null}
       </div>
-      {showGranularity ? (
+      {showGranularity && todayOnly ? <span className="ops-muted">按小时</span> : null}
+      {showGranularity && !todayOnly ? (
         <select
-          value={currentGranularity}
+          value={currentGranularity === "hour" ? "day" : currentGranularity}
           aria-label="趋势粒度"
           className="ops-select"
           onChange={(event) => apply({ granularity: event.target.value, from, to })}

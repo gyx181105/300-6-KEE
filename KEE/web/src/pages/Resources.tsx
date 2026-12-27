@@ -26,7 +26,7 @@ export function Plans() {
     void cache.invalidateQueries({queryKey:["resources"]});
   }});
   function edit(p:ResourcePlan) {save.reset(); setDraft(p);}
-  return <SettingsCard title={t("资源套餐","Resource plans")} hint={t("更改立即影响使用该套餐的租户。空白表示不限，0 表示不允许新增。","Changes apply to all subscribers. Blank means unlimited. Zero blocks additions.")}>
+  return <SettingsCard title={t("资源套餐","Resource plans")} hint={t("更改立即影响使用该套餐的用户。空白表示不限，0 表示不允许新增。","Changes apply to all subscribers. Blank means unlimited. Zero blocks additions.")}>
     <div className="overflow-x-auto">
       <Table><THead><Tr><Th>{t("套餐","Plan")}</Th>{fields.map(f=><Th key={f}>{names[f]}</Th>)}<Th /></Tr></THead>
         <TBody>{plans.data?.map(p=><Tr key={p.code}><Td>{p.name}</Td>

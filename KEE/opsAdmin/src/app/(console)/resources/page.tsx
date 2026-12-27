@@ -62,7 +62,7 @@ function ResourcesInner() {
           <div className="value">{formatCount(data.activeLeases)}</div>
         </div>
         <div className="ops-card">
-          <div className="label">风险租户</div>
+          <div className="label">风险用户</div>
           <div className="value">{formatCount(String(data.riskTenants))}</div>
           <div className="ops-muted">按完整风险清单去重</div>
         </div>
@@ -89,7 +89,7 @@ function ResourcesInner() {
             </div>
           </div>
           <p className="ops-muted">三个窗口独立读取，不相加。平台范围。</p>
-          {expiry.length === 0 ? <div className="ops-muted">当前窗口没有到期租户</div> : null}
+          {expiry.length === 0 ? <div className="ops-muted">当前窗口没有到期用户</div> : null}
           <ul style={{ paddingLeft: 18 }}>
             {expiry.map((row) => (
               <li key={row.orgId} style={{ marginBottom: 8 }}>
@@ -129,14 +129,14 @@ function ResourcesInner() {
         ) : (
           <>
             <p className="ops-muted" style={{ marginTop: 8 }}>
-              共 {filtered.length} 项风险，涉及 {new Set(filtered.map((row) => row.orgId)).size} 家租户
-              {riskFilter ? "（当前筛选）" : `，接口去重 ${data.riskTenants} 家`}
+              共 {filtered.length} 项风险，涉及 {new Set(filtered.map((row) => row.orgId)).size} 个用户
+              {riskFilter ? "（当前筛选）" : `，接口去重 ${data.riskTenants} 个`}
             </p>
             <div className="ops-table-wrap" style={{ marginTop: 12 }}>
               <table className="ops-table">
                 <thead>
                   <tr>
-                    <th>租户</th>
+                    <th>用户</th>
                     <th>资源</th>
                     <th className="num">已用 / 上限</th>
                     <th>使用率</th>

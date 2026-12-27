@@ -17,6 +17,7 @@ import { formatCount } from "@/lib/format";
 type SeriesKey = { key: string; name: string };
 
 function shortBucket(bucket: string, withYear: boolean) {
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(bucket)) return bucket.slice(11);
   if (!/^\d{4}-\d{2}-\d{2}/.test(bucket)) return bucket;
   return withYear ? bucket.slice(0, 10) : bucket.slice(5, 10);
 }
@@ -24,9 +25,13 @@ function shortBucket(bucket: string, withYear: boolean) {
 export function TrendChart({
   data,
   series,
+  unit = "次",
+  gapLabel = "部分时段暂无计量数据",
 }: {
   data: Array<Record<string, string | null>>;
   series?: SeriesKey[];
+  unit?: string;
+  gapLabel?: string;
 }) {
   const keys = useMemo(
     () =>
@@ -62,7 +67,7 @@ export function TrendChart({
 
   return (
     <div>
-      {hasGap ? <div className="ops-muted" style={{ marginBottom: 8 }}>部分时段暂无计量数据</div> : null}
+      {hasGap && gapLabel ? <div className="ops-muted" style={{ marginBottom: 8 }}>{gapLabel}</div> : null}
       <div className="ops-chart">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows}>
@@ -83,10 +88,11 @@ export function TrendChart({
             />
             <YAxis
               domain={[0, "auto"]}
+              allowDecimals={false}
+              width={unit.length > 1 ? 52 : 36}
               tick={{ fill: "var(--mut)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
-              label={{ value: "次", position: "insideTopLeft", fill: "var(--mut)", fontSize: 11 }}
             />
             <Tooltip
               contentStyle={{ background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 8 }}

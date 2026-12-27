@@ -28,4 +28,8 @@ describe("filters", () => {
     expect(parsed.page).toBe(2);
     expect(parsed.q).toBe("acme");
   });
+
+  it("accepts hourly granularity for a today view", () => {
+    expect(parseListFilters({ from: "2026-12-27", to: "2026-12-27", granularity: "hour" }).granularity).toBe("hour");
+  });
 });

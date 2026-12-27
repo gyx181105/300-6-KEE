@@ -103,6 +103,31 @@ describe("chart series", () => {
     expect(seriesHasGap(plotted, ["searches"])).toBe(true);
   });
 
+  it("plots user registrations without treating missing meter coverage as a gap", () => {
+    const plotted = plotSeries(
+      [
+        { bucket: "2026-12-25", coverage: "value", newUsers: "2" },
+        { bucket: "2026-12-26", coverage: "zero", searches: "0" },
+      ],
+      ["newUsers"],
+    );
+    expect(plotted[0]?.newUsersPlot).toBe(2);
+    expect(plotted[1]?.newUsers).toBe("0");
+    expect(plotted[1]?.newUsersPlot).toBe(0);
+    expect(seriesHasGap(plotted, ["newUsers"])).toBe(false);
+  });
+
+  it("plots known input and output tokens from daily fields", () => {
+    const plotted = plotSeries(
+      [{ bucket: "2026-12-27", coverage: "value", input_tokens: "19507", output_tokens: "375" }],
+      ["inputTokens", "outputTokens"],
+    );
+    expect(plotted[0]?.inputTokens).toBe("19507");
+    expect(plotted[0]?.outputTokens).toBe("375");
+    expect(plotted[0]?.inputTokensPlot).toBe(19507);
+    expect(plotted[0]?.outputTokensPlot).toBe(375);
+  });
+
   it("does not warn about an unused series", () => {
     expect(
       seriesHasGap(

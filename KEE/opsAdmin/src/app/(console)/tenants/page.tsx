@@ -104,9 +104,9 @@ function TenantsInner() {
   return (
     <div>
       <PageHeader
-        title="租户管理"
+        title="用户管理"
         subtitle="当前快照。存储与本月检索按当前状态统计。"
-        actions={<ExportButton report="tenants" params={params} label="导出租户" />}
+        actions={<ExportButton report="tenants" params={params} label="导出用户" />}
       />
       <form
         className="ops-row"
@@ -204,7 +204,7 @@ function TenantsInner() {
       ) : null}
       {data.items.length === 0 ? (
         <div>
-          <LoadState empty emptyHint={filteredKeys.length ? "没有匹配结果。" : "暂无租户数据。"} />
+          <LoadState empty emptyHint={filteredKeys.length ? "没有匹配结果。" : "暂无用户数据。"} />
           {filteredKeys.length ? (
             <button type="button" className="ops-outline" style={{ marginTop: 12 }} onClick={() => router.push("/tenants")}>
               清除筛选
@@ -217,7 +217,7 @@ function TenantsInner() {
           columns={[
             {
               id: "name",
-              header: () => sortHeader("name", "租户"),
+              header: () => sortHeader("name", "用户"),
               meta: { sort: sort === "name" ? (order === "asc" ? "ascending" : "descending") : "none" },
               cell: ({ row }) => (
                 <div className="ops-row">

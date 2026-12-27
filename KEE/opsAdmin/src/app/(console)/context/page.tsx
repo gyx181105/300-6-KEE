@@ -74,7 +74,7 @@ function ContextInner() {
           <table className="ops-table">
             <thead>
               <tr>
-                {["租户", "库", "级别", "完成 / 可加工", "覆盖", "排队", "运行", "失败", "待补算", "最近模型"].map((head) => (
+                {["用户", "库", "级别", "完成 / 可加工", "覆盖", "排队", "运行", "失败", "待补算", "最近模型"].map((head) => (
                   <th key={head}>{head}</th>
                 ))}
               </tr>

@@ -813,7 +813,7 @@ function DataSourcesAdmin() {
     queryFn: api.adminDataSources,
   });
   const [creating, setCreating] = useState(false);
-  // 授权是按工作区的，单租户部署里那一个工作区谁也没见过——所以它不占表里一列，
+  // 授权是按工作区的，单用户部署里那一个工作区谁也没见过——所以它不占表里一列，
   // 点「可用于」那一格才展开
   const [grantsFor, setGrantsFor] = useState<DataSourceView | null>(null);
   const invalidate = () =>

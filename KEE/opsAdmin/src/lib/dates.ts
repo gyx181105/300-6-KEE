@@ -9,6 +9,30 @@ export function shanghaiDay(date: Date): string {
   }).format(date);
 }
 
+export function shanghaiHour(date: Date): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: TZ,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  );
+}
+
+export function isTodayRange(from: string, to: string, now = new Date()): boolean {
+  const today = shanghaiDay(now);
+  return from === today && to === today;
+}
+
+export function hourBucket(day: string, hour: number): string {
+  return `${day} ${String(hour).padStart(2, "0")}:00`;
+}
+
+export function isFutureHourBucket(bucket: string, now = new Date()): boolean {
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:00$/.test(bucket)) return false;
+  return bucket.slice(0, 10) === shanghaiDay(now) && Number(bucket.slice(11, 13)) > shanghaiHour(now);
+}
+
 export function addDays(day: string, days: number): string {
   const utc = Date.parse(`${day}T00:00:00+08:00`) + days * 86_400_000;
   return shanghaiDay(new Date(utc));
@@ -36,7 +60,7 @@ export function eventWindow(from: string, to: string): { startIso: string; endIs
   };
 }
 
-export type Granularity = "day" | "week" | "month";
+export type Granularity = "hour" | "day" | "week" | "month";
 
 export type SeriesPoint = {
   bucket: string;
@@ -57,6 +81,10 @@ function monthStart(day: string): string {
 
 function buckets(from: string, to: string, granularity: Granularity): string[] {
   const out: string[] = [];
+  if (granularity === "hour") {
+    for (let hour = 0; hour < 24; hour += 1) out.push(hourBucket(from, hour));
+    return out;
+  }
   if (granularity === "day") {
     for (let day = from; day <= to; day = addDays(day, 1)) out.push(day);
     return out;
@@ -82,20 +110,33 @@ export function fillCalendar(
   granularity: Granularity,
   rows: Array<Record<string, string | null>>,
   coverageStart: string | null,
+  now = new Date(),
 ): SeriesPoint[] {
   const byBucket = new Map(rows.map((row) => [String(row.bucket), row]));
   return buckets(from, to, granularity).map((bucket) => {
+    if (granularity === "hour" && isFutureHourBucket(bucket, now)) {
+      return { bucket, searches: null, coverage: "none" };
+    }
     const existing = byBucket.get(bucket);
     if (existing) {
       return { ...existing, bucket, coverage: "value" } as SeriesPoint;
     }
+    const bucketDay = granularity === "hour" ? bucket.slice(0, 10) : bucket;
     const bucketEnd =
-      granularity === "week" ? addDays(bucket, 6) : granularity === "month" ? addDays(monthStart(addDays(bucket, 32)), -1) : bucket;
+      granularity === "week"
+        ? addDays(bucket, 6)
+        : granularity === "month"
+          ? addDays(monthStart(addDays(bucket, 32)), -1)
+          : bucketDay;
     if (coverageStart && bucketEnd < coverageStart) {
       return { bucket, searches: null, coverage: "none" };
     }
     return { bucket, searches: "0", coverage: "zero" };
   });
+}
+
+export function elapsedSeries<T extends { bucket?: string; coverage?: string | null }>(series: T[], now = new Date()): T[] {
+  return series.filter((point) => !isFutureHourBucket(String(point.bucket ?? ""), now));
 }
 
 export function previousComparableRange(

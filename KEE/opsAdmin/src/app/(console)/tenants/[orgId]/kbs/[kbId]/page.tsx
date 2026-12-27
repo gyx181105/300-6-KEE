@@ -35,7 +35,7 @@ function KbInner({ orgId, kbId }: { orgId: string; kbId: string }) {
         <div className="ops-row" style={{ marginTop: 12 }}>
           {from === "assets" ? <Link href={`/assets?${backQuery.toString()}`}>返回资产列表</Link> : null}
           {from === "context" ? <Link href={`/context?${backQuery.toString()}`}>返回增强检索</Link> : null}
-          <Link href={`/tenants/${orgId}`}>返回所属租户</Link>
+          <Link href={`/tenants/${orgId}`}>返回所属用户</Link>
         </div>
       </div>
     );
@@ -50,11 +50,11 @@ function KbInner({ orgId, kbId }: { orgId: string; kbId: string }) {
       <div className="ops-row" style={{ flexWrap: "wrap", marginBottom: 12 }}>
         {from === "assets" ? <Link href={`/assets?${backQuery.toString()}`}>返回资产列表</Link> : null}
         {from === "context" ? <Link href={`/context?${backQuery.toString()}`}>返回增强检索</Link> : null}
-        <Link href={`/tenants/${orgId}?${backQuery.toString()}`}>所属租户</Link>
+        <Link href={`/tenants/${orgId}?${backQuery.toString()}`}>所属用户</Link>
       </div>
       <article className="ops-panel" style={{ marginBottom: 17 }}>
         <div className="ops-row" style={{ flexWrap: "wrap" }}>
-          <span>租户</span>
+          <span>用户</span>
           <CopyId id={dash(data.orgId as string)} short={false} />
           <span>工作区</span>
           <CopyId id={dash(data.workspaceId as string)} />

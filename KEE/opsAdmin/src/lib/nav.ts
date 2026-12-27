@@ -1,6 +1,6 @@
 export const PAGE_TITLES: Record<string, string> = {
   "/overview": "运营概览",
-  "/tenants": "租户管理",
+  "/tenants": "用户管理",
   "/assets": "知识资产",
   "/usage": "使用分析",
   "/resources": "套餐与配额",
@@ -10,7 +10,7 @@ export const PAGE_TITLES: Record<string, string> = {
 
 export function pageTitle(pathname: string): string {
   if (pathname.startsWith("/tenants/") && pathname.includes("/kbs/")) return "知识库汇总";
-  if (pathname.startsWith("/tenants/")) return "租户详情";
+  if (pathname.startsWith("/tenants/")) return "用户详情";
   return PAGE_TITLES[pathname] ?? "运营管理中心";
 }
 

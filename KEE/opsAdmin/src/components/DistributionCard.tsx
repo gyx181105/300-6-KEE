@@ -61,7 +61,7 @@ export function DistributionCard({
           <div className="ops-ring" style={{ background: `conic-gradient(${stops.join(",")})` }}>
             <div>
               <strong>{formatCount(String(total))}</strong>
-              <div className="ops-muted">租户</div>
+              <div className="ops-muted">用户</div>
             </div>
           </div>
           <div className="ops-key">

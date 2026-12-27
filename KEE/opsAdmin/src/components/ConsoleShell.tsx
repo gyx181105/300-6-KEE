@@ -28,7 +28,7 @@ const GROUPS = [
     title: "运营中心",
     items: [
       { href: "/overview", label: "运营概览", icon: LayoutDashboard },
-      { href: "/tenants", label: "租户管理", icon: Building2 },
+      { href: "/tenants", label: "用户管理", icon: Building2 },
     ],
   },
   {
@@ -300,7 +300,7 @@ function ShellInner({
           ) : null}
           <span>{title}</span>
           <span className="ops-sp" />
-          <button type="button" className="ops-icon-btn" aria-label="搜索租户" onClick={openTenantTable}>
+          <button type="button" className="ops-icon-btn" aria-label="搜索用户" onClick={openTenantTable}>
             <Search size={16} strokeWidth={1.75} />
           </button>
           <Link href={hrefFor("/resources", params)} className="ops-icon-btn" aria-label="配额提醒">

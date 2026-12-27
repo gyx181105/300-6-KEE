@@ -10,7 +10,7 @@ export const TENANT_SORTS = ["createdAt", "name", "searches", "storageBytes", "l
 export type ListFilters = {
   from: string;
   to: string;
-  granularity: "day" | "week" | "month";
+  granularity: "hour" | "day" | "week" | "month";
   orgId?: string;
   application?: string;
   status?: "normal" | "disabled" | "suspended";
@@ -51,7 +51,7 @@ export function parseListFilters(input: Record<string, string | string[] | undef
   if (!Number.isInteger(page) || page < 1) throw new Error("page must start at 1");
 
   const granularity = (raw.granularity ?? "day") as ListFilters["granularity"];
-  if (!["day", "week", "month"].includes(granularity)) throw new Error("invalid granularity");
+  if (!["hour", "day", "week", "month"].includes(granularity)) throw new Error("invalid granularity");
 
   if (raw.orgId && !uuid.safeParse(raw.orgId).success) throw new Error("invalid orgId");
   if (raw.kbId && !uuid.safeParse(raw.kbId).success) throw new Error("invalid kbId");

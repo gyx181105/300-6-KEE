@@ -134,12 +134,12 @@ function UsageInner() {
             <Link href={channelHref("api")}>查看 API 搜索路由延迟</Link>
           </p>
           <article className="ops-panel">
-            <h2 className="ops-h2">前 20 名租户 / 库</h2>
+            <h2 className="ops-h2">前 20 名用户 / 库</h2>
             {ranks.length === 0 ? <LoadState empty emptyHint="当前区间没有检索排名。" /> : null}
             <table className="ops-table">
               <thead>
                 <tr>
-                  <th>租户</th>
+                  <th>用户</th>
                   <th>知识库</th>
                   <th>相对排名</th>
                   <th className="num">准入次数</th>

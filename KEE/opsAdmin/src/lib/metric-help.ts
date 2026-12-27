@@ -1,6 +1,6 @@
 export const METRIC_HELP: Record<string, { definition: string; source: string }> = {
-  tenants: { definition: "当前仍存在的组织数，含停用与无调用组织。", source: "当前租户快照" },
-  newTenants: { definition: "区间内新增的组织。硬删除无法恢复历史。", source: "当前租户快照" },
+  tenants: { definition: "当前仍存在的组织数，含停用与无调用组织。", source: "当前用户快照" },
+  newTenants: { definition: "区间内新增的组织。硬删除无法恢复历史。", source: "当前用户快照" },
   activeTenants: { definition: "区间内至少一次检索准入或已记录模型调用的去重组织，标为资源活跃。", source: "区间日报" },
   monthSearches: { definition: "本月上海自然月的检索准入次数。", source: "本月配额" },
   sourceTokens: { definition: "就绪且未删除文档的原文 Tokens；未计量文档单独计数。", source: "当前资产快照" },

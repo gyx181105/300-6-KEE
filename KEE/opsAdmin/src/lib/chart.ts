@@ -1,3 +1,5 @@
+import { isFutureHourBucket } from "@/lib/dates";
+
 export type PlotPoint = Record<string, string | number | null> & {
   bucket: string;
   coverage?: string | null;
@@ -16,7 +18,14 @@ export function plotSeries(
   return data.map((point) => {
     const next: PlotPoint = { bucket: String(point.bucket ?? ""), coverage: point.coverage };
     for (const key of keys) {
-      const alias = key === "modelCalls" ? point.modelCalls ?? point.model_calls : point[key];
+      const alias =
+        key === "modelCalls"
+          ? point.modelCalls ?? point.model_calls
+          : key === "inputTokens"
+            ? point.inputTokens ?? point.input_tokens
+            : key === "outputTokens"
+              ? point.outputTokens ?? point.output_tokens
+              : point[key];
       const raw = alias ?? (point.coverage === "zero" ? "0" : null);
       next[key] = raw;
       next[key === "searches" ? "searchesPlot" : key === "modelCalls" || key === "model_calls" ? "modelPlot" : `${key}Plot`] =
@@ -28,6 +37,7 @@ export function plotSeries(
 
 export function seriesHasGap(rows: PlotPoint[], keys: string[]): boolean {
   return rows.some((row) => {
+    if (isFutureHourBucket(String(row.bucket))) return false;
     if (row.coverage === "none") return true;
     return keys.some((key) => {
       const plotKey = key === "searches" ? "searchesPlot" : key === "modelCalls" || key === "model_calls" ? "modelPlot" : `${key}Plot`;

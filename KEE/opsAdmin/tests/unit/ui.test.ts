@@ -40,7 +40,7 @@ describe("ops ui helpers", () => {
     expect(hrefFor("/tenants", current)).toBe("/tenants?risk=warn");
     expect(hrefFor("/assets", current)).toBe("/assets");
     expect(hrefFor("/resources", current)).toBe("/resources?risk=warn");
-    expect(pageTitle("/tenants/abc")).toBe("租户详情");
+    expect(pageTitle("/tenants/abc")).toBe("用户详情");
   });
 
   it("keeps quota bar at 100% while showing overflow text", () => {

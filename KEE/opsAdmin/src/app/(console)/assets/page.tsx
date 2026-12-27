@@ -26,7 +26,7 @@ function AssetsInner() {
   if (loading) return <LoadState variant="table" />;
   if (error || !data) return <LoadState error={error} onRetry={reload} />;
   const kind = params.get("kind");
-  const scope = [kind === "knowledge" ? "知识库" : kind === "memory" ? "记忆库" : "全部库类型", params.get("orgId") ? `租户 ${params.get("orgId")}` : null, params.get("kbId") ? `知识库 ${params.get("kbId")}` : null]
+  const scope = [kind === "knowledge" ? "知识库" : kind === "memory" ? "记忆库" : "全部库类型", params.get("orgId") ? `用户 ${params.get("orgId")}` : null, params.get("kbId") ? `知识库 ${params.get("kbId")}` : null]
     .filter(Boolean)
     .join(" · ");
   const dimTotals = new Map<string, number>();
@@ -101,7 +101,7 @@ function AssetsInner() {
                           <Link href={kbHref}>{String(row.kbId).slice(0, 8)}</Link>
                           <div className="ops-muted">{String(row.kind) === "memory" ? "记忆库" : "知识库"}</div>
                           <div className="ops-muted">
-                            租户 <CopyId id={String(row.orgId)} />
+                            用户 <CopyId id={String(row.orgId)} />
                           </div>
                           <div className="ops-muted">
                             库 <CopyId id={String(row.kbId)} hideValue />
