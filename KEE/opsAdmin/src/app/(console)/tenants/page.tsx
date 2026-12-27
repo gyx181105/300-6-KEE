@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Pager } from "@/components/Pager";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useOps } from "@/components/useOps";
-import { formatBytes, formatCount } from "@/lib/format";
+import { formatBytes, formatCount, formatStamp, relativeTime } from "@/lib/format";
 
 type TenantList = {
   items: Array<{
@@ -28,33 +28,58 @@ type TenantList = {
   total: string;
 };
 
-const SORTS: Array<{ id: string; label: string }> = [
-  { id: "name", label: "名称" },
-  { id: "createdAt", label: "创建时间" },
-  { id: "searches", label: "本月检索" },
-  { id: "storageBytes", label: "存储" },
-  { id: "lastActiveAt", label: "最后业务活动" },
-];
+const FILTER_LABELS: Record<string, string> = {
+  q: "搜索",
+  application: "来源",
+  status: "状态",
+  plan: "套餐",
+  risk: "风险",
+};
 
 function TenantsInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { data, error, loading, reload } = useOps<TenantList>("/api/ops/v1/tenants");
-  const [q, setQ] = useState(params.get("q") ?? "");
-  const filtered = Boolean(params.get("q") || params.get("status") || params.get("plan") || params.get("risk") || params.get("application"));
+  const urlQ = params.get("q") ?? "";
+  const urlApplication = params.get("application") ?? "";
+  const [q, setQ] = useState(urlQ);
+  const [application, setApplication] = useState(urlApplication);
+  const [draftKey, setDraftKey] = useState(`${urlQ}|${urlApplication}`);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filteredKeys = ["q", "status", "plan", "risk", "application"].filter((key) => params.get(key));
   const sort = params.get("sort") ?? "createdAt";
   const order = params.get("order") ?? "desc";
+  const fromSearch = params.get("focus") === "search";
+  if (draftKey !== `${urlQ}|${urlApplication}`) {
+    setDraftKey(`${urlQ}|${urlApplication}`);
+    setQ(urlQ);
+    setApplication(urlApplication);
+  }
 
   useEffect(() => {
-    if (!loading) document.getElementById("ops-tenant-q")?.focus();
-  }, [loading]);
+    if (!loading && fromSearch) document.getElementById("ops-tenant-q")?.focus();
+  }, [loading, fromSearch]);
+
+  function push(next: URLSearchParams) {
+    next.delete("focus");
+    next.set("page", "1");
+    router.push(`/tenants?${next.toString()}`);
+  }
+
+  function applyDraft() {
+    const next = new URLSearchParams(params.toString());
+    if (q) next.set("q", q);
+    else next.delete("q");
+    if (application) next.set("application", application);
+    else next.delete("application");
+    push(next);
+  }
 
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value);
     else next.delete(key);
-    next.set("page", "1");
-    router.push(`/tenants?${next.toString()}`);
+    push(next);
   }
 
   function toggleSort(id: string) {
@@ -65,17 +90,30 @@ function TenantsInner() {
     router.push(`/tenants?${next.toString()}`);
   }
 
-  if (loading) return <LoadState />;
+  function sortHeader(id: string, label: string) {
+    return (
+      <button type="button" className="ops-text-btn" onClick={() => toggleSort(id)}>
+        {label}
+        {sort === id ? (order === "asc" ? " ↑" : " ↓") : ""}
+      </button>
+    );
+  }
+
+  if (loading) return <LoadState variant="table" />;
   if (error || !data) return <LoadState error={error} onRetry={reload} />;
   return (
     <div>
-      <PageHeader title="租户管理" actions={<ExportButton report="tenants" params={params} label="导出租户" />} />
+      <PageHeader
+        title="租户管理"
+        subtitle="当前快照。存储与本月检索按当前状态统计。"
+        actions={<ExportButton report="tenants" params={params} label="导出租户" />}
+      />
       <form
         className="ops-row"
-        style={{ flexWrap: "wrap", marginBottom: 16 }}
+        style={{ flexWrap: "wrap", marginBottom: 12 }}
         onSubmit={(event) => {
           event.preventDefault();
-          setFilter("q", q);
+          applyDraft();
         }}
       >
         <input
@@ -87,60 +125,100 @@ function TenantsInner() {
           className="ops-input"
           style={{ width: 220 }}
         />
-        <input
-          defaultValue={params.get("application") ?? ""}
-          placeholder="来源应用"
-          aria-label="来源应用"
-          className="ops-input"
-          onBlur={(event) => setFilter("application", event.target.value)}
-        />
-        <select value={params.get("status") ?? ""} className="ops-select" aria-label="状态" onChange={(event) => setFilter("status", event.target.value)}>
-          <option value="">全部状态</option>
-          <option value="normal">正常</option>
-          <option value="disabled">平台停用</option>
-          <option value="suspended">应用暂停</option>
-        </select>
-        <select value={params.get("plan") ?? ""} className="ops-select" aria-label="当前套餐" onChange={(event) => setFilter("plan", event.target.value)}>
-          <option value="">当前套餐</option>
-          <option value="legacy">legacy</option>
-          <option value="basic">basic</option>
-          <option value="pro">pro</option>
-          <option value="full">full</option>
-        </select>
-        <select value={params.get("risk") ?? ""} className="ops-select" aria-label="风险" onChange={(event) => setFilter("risk", event.target.value)}>
-          <option value="">全部风险</option>
-          <option value="warn">提醒</option>
-          <option value="high">高风险</option>
-          <option value="reached">已达限</option>
-          <option value="closed_with_usage">未开放且有占用</option>
-        </select>
         <button className="ops-btn" type="submit">
-          搜索
+          应用
         </button>
-        <button type="button" className="ops-outline" onClick={() => router.push("/tenants")}>
+        <button type="button" className="ops-outline" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((value) => !value)}>
+          筛选{filteredKeys.length ? ` ${filteredKeys.length}` : ""}
+        </button>
+        <button
+          type="button"
+          className="ops-outline"
+          onClick={() => {
+            setQ("");
+            setApplication("");
+            router.push("/tenants");
+          }}
+        >
           重置
         </button>
-        {SORTS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="ops-outline"
-            aria-pressed={sort === item.id}
-            onClick={() => toggleSort(item.id)}
+        <label className="ops-muted">
+          排序方式
+          <select
+            className="ops-select"
+            value={sort}
+            aria-label="排序方式"
+            onChange={(event) => toggleSort(event.target.value)}
+            style={{ marginLeft: 6 }}
           >
-            {item.label}
-            {sort === item.id ? (order === "asc" ? " ↑" : " ↓") : ""}
-          </button>
-        ))}
+            <option value="createdAt">创建时间</option>
+            <option value="name">名称</option>
+            <option value="storageBytes">存储</option>
+            <option value="searches">本月检索</option>
+            <option value="lastActiveAt">最后业务活动</option>
+          </select>
+        </label>
       </form>
+      {filtersOpen ? (
+        <div className="ops-row" style={{ flexWrap: "wrap", marginBottom: 12 }}>
+          <input
+            value={application}
+            onChange={(event) => setApplication(event.target.value)}
+            placeholder="来源应用"
+            aria-label="来源应用"
+            className="ops-input"
+          />
+          <select value={params.get("status") ?? ""} className="ops-select" aria-label="状态" onChange={(event) => setFilter("status", event.target.value)}>
+            <option value="">全部状态</option>
+            <option value="normal">正常</option>
+            <option value="disabled">平台停用</option>
+            <option value="suspended">应用暂停</option>
+          </select>
+          <select value={params.get("plan") ?? ""} className="ops-select" aria-label="当前套餐" onChange={(event) => setFilter("plan", event.target.value)}>
+            <option value="">当前套餐</option>
+            <option value="legacy">legacy</option>
+            <option value="basic">basic</option>
+            <option value="pro">pro</option>
+            <option value="full">full</option>
+          </select>
+          <select value={params.get("risk") ?? ""} className="ops-select" aria-label="风险" onChange={(event) => setFilter("risk", event.target.value)}>
+            <option value="">全部风险</option>
+            <option value="warn">提醒</option>
+            <option value="high">高风险</option>
+            <option value="reached">已达限</option>
+            <option value="closed_with_usage">未开放且有占用</option>
+          </select>
+          <button type="button" className="ops-btn" onClick={applyDraft}>
+            应用来源
+          </button>
+        </div>
+      ) : null}
+      {filteredKeys.length ? (
+        <div className="ops-row" style={{ flexWrap: "wrap", marginBottom: 12 }}>
+          {filteredKeys.map((key) => (
+            <button key={key} type="button" className="ops-outline" onClick={() => setFilter(key, "")}>
+              {FILTER_LABELS[key]} {params.get(key)} ×
+            </button>
+          ))}
+        </div>
+      ) : null}
       {data.items.length === 0 ? (
-        <LoadState empty emptyHint={filtered ? "没有匹配结果。可清除筛选后重试。" : "暂无租户数据。"} />
+        <div>
+          <LoadState empty emptyHint={filteredKeys.length ? "没有匹配结果。" : "暂无租户数据。"} />
+          {filteredKeys.length ? (
+            <button type="button" className="ops-outline" style={{ marginTop: 12 }} onClick={() => router.push("/tenants")}>
+              清除筛选
+            </button>
+          ) : null}
+        </div>
       ) : (
         <DataTable
           data={data.items}
           columns={[
             {
-              header: "租户",
+              id: "name",
+              header: () => sortHeader("name", "租户"),
+              meta: { sort: sort === "name" ? (order === "asc" ? "ascending" : "descending") : "none" },
               cell: ({ row }) => (
                 <div className="ops-row">
                   <span className="ops-avatar" style={{ width: 26, height: 26, borderRadius: 7, background: "var(--soft)", color: "var(--sub)" }}>
@@ -156,11 +234,34 @@ function TenantsInner() {
               ),
             },
             { header: "来源", cell: ({ row }) => row.original.application ?? "未绑定应用" },
-            { header: "套餐", cell: ({ row }) => row.original.effectivePlan ?? "—" },
+            {
+              header: "套餐",
+              cell: ({ row }) => <span className="ops-badge">{row.original.effectivePlan ?? "—"}</span>,
+            },
             { header: "库数", meta: { num: true }, cell: ({ row }) => formatCount(row.original.kbCount) },
-            { header: "存储", meta: { num: true }, cell: ({ row }) => formatBytes(row.original.storageBytes) },
-            { header: "本月检索", meta: { num: true }, cell: ({ row }) => formatCount(row.original.searches) },
-            { header: "最后业务活动", cell: ({ row }) => row.original.lastActiveAt ?? "—" },
+            {
+              id: "storageBytes",
+              header: () => sortHeader("storageBytes", "存储"),
+              meta: { num: true, sort: sort === "storageBytes" ? (order === "asc" ? "ascending" : "descending") : "none" },
+              cell: ({ row }) => formatBytes(row.original.storageBytes),
+            },
+            {
+              id: "searches",
+              header: () => sortHeader("searches", "本月检索"),
+              meta: { num: true, sort: sort === "searches" ? (order === "asc" ? "ascending" : "descending") : "none" },
+              cell: ({ row }) => formatCount(row.original.searches),
+            },
+            {
+              id: "lastActiveAt",
+              header: () => sortHeader("lastActiveAt", "最后业务活动"),
+              meta: { sort: sort === "lastActiveAt" ? (order === "asc" ? "ascending" : "descending") : "none" },
+              cell: ({ row }) =>
+                row.original.lastActiveAt ? (
+                  <span title={formatStamp(row.original.lastActiveAt)}>{relativeTime(row.original.lastActiveAt)}</span>
+                ) : (
+                  "—"
+                ),
+            },
             { header: "状态", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
           ]}
         />

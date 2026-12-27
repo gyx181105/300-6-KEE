@@ -4,13 +4,14 @@ import Link from "next/link";
 import { Suspense, use } from "react";
 import { useSearchParams } from "next/navigation";
 import { CopyId } from "@/components/CopyId";
+import { FilterBar } from "@/components/FilterBar";
 import { LoadState } from "@/components/LoadState";
 import { PageHeader } from "@/components/PageHeader";
 import { QuotaBar } from "@/components/QuotaBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TrendChart } from "@/components/TrendChart";
 import { useOps } from "@/components/useOps";
-import { dash, formatBytes, formatCount } from "@/lib/format";
+import { dash, formatCount, formatQuotaPair, formatStamp, knownFlag } from "@/lib/format";
 
 function TenantInner({ orgId }: { orgId: string }) {
   const params = useSearchParams();
@@ -21,31 +22,49 @@ function TenantInner({ orgId }: { orgId: string }) {
     events: Array<Record<string, unknown>>;
     series: Array<Record<string, string | null>>;
   }>(`/api/ops/v1/tenants/${orgId}`);
-  if (loading) return <LoadState />;
+  if (loading) return <LoadState variant="cards" />;
   if (error || !data) return <LoadState error={error?.includes("不存在") ? "租户不可用" : error} onRetry={reload} />;
   const tenant = data.tenant;
   const limits = data.limits;
   const cards = limits
     ? [
-        { label: "计费存储", used: formatBytes(limits.storage_bytes == null ? null : String(limits.storage_bytes)), limit: limits.storage_limit, raw: limits.storage_bytes },
-        { label: "配额文档", used: dash(limits.documents as string), limit: limits.document_limit, raw: limits.documents },
-        { label: "知识库", used: dash(limits.bases as string), limit: limits.base_limit, raw: limits.bases },
-        { label: "本月检索", used: formatCount(String(limits.month_searches ?? "0")), limit: limits.search_limit, raw: limits.month_searches },
+        {
+          label: "计费存储",
+          resource: "storage",
+          used: limits.storage_bytes == null ? null : String(limits.storage_bytes),
+          limit: limits.storage_limit == null ? null : String(limits.storage_limit),
+        },
+        {
+          label: "文档",
+          resource: "documents",
+          used: limits.documents == null ? null : String(limits.documents),
+          limit: limits.document_limit == null ? null : String(limits.document_limit),
+        },
+        {
+          label: "知识库",
+          resource: "bases",
+          used: limits.bases == null ? null : String(limits.bases),
+          limit: limits.base_limit == null ? null : String(limits.base_limit),
+        },
+        {
+          label: "本月检索",
+          resource: "searches",
+          used: limits.month_searches == null ? null : String(limits.month_searches),
+          limit: limits.search_limit == null ? null : String(limits.search_limit),
+        },
       ]
     : [];
   return (
     <div>
-      <PageHeader
-        title={String(tenant.name)}
-        subtitle={`${String(tenant.org_id)} · ${tenant.application ? String(tenant.application) : "未绑定应用"}`}
-      />
+      <PageHeader title={String(tenant.name)} subtitle="配额按当前状态。最近事件独立于趋势日期。" time="none" />
       <div className="ops-row" style={{ flexWrap: "wrap", marginBottom: 16 }}>
+        <CopyId id={String(tenant.org_id)} />
+        <span className="ops-muted">{tenant.application ? String(tenant.application) : "未绑定应用"}</span>
         <StatusBadge status={String(tenant.status)} />
-        <span className="ops-badge">平台停用 {tenant.platform_disabled === true || tenant.platform_disabled === "t" || tenant.platform_disabled === "true" ? "是" : "否"}</span>
-        <span className="ops-badge">应用暂停 {tenant.app_suspended === true || tenant.app_suspended === "t" || tenant.app_suspended === "true" ? "是" : "否"}</span>
-        <CopyId id={String(tenant.org_id)} short={false} />
+        <span className="ops-badge">平台停用 {knownFlag(tenant.platform_disabled)}</span>
+        <span className="ops-badge">应用暂停 {knownFlag(tenant.app_suspended)}</span>
       </div>
-      <div className="ops-cards" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", marginBottom: 17 }}>
+      <div className="ops-cards ops-detail-summary" style={{ marginBottom: 17 }}>
         <div className="ops-card">
           <div className="label">组织规模</div>
           <div className="ops-muted" style={{ marginTop: 8 }}>
@@ -53,11 +72,11 @@ function TenantInner({ orgId }: { orgId: string }) {
           </div>
         </div>
         <div className="ops-card">
-          <div className="label">套餐</div>
+          <div className="label">生效套餐 {dash(tenant.effective_plan as string)}</div>
           <div className="ops-muted" style={{ marginTop: 8 }}>
-            生效 {String(tenant.effective_plan)} / 分配 {String(tenant.assigned_plan)} / 覆盖 {String(tenant.override_plan ?? "—")}
+            分配 {dash(tenant.assigned_plan as string)} · 覆盖 {dash(tenant.override_plan as string)} · 手工 {knownFlag(tenant.manual)}
           </div>
-          <div className="ops-muted">到期 {String(tenant.expires_at ?? "—")} · 手工 {tenant.manual === true || tenant.manual === "t" || tenant.manual === "true" ? "是" : "否"}</div>
+          <div className="ops-muted">到期 {tenant.expires_at ? formatStamp(String(tenant.expires_at)) : "—"}</div>
         </div>
         <div className="ops-card">
           <div className="label">知识库</div>
@@ -69,10 +88,10 @@ function TenantInner({ orgId }: { orgId: string }) {
           {cards.map((card) => (
             <div key={card.label} className="ops-card">
               <div className="label">{card.label}</div>
-              <div className="value" style={{ fontSize: 22 }}>
-                {card.used} / {card.limit == null ? "不限" : String(card.limit)}
+              <div className="value" style={{ fontSize: 22 }} title={card.resource === "storage" ? `${card.used ?? "—"} / ${card.limit ?? "不限"} 字节` : undefined}>
+                {card.used == null ? "—" : formatQuotaPair(card.resource, card.used, card.limit)}
               </div>
-              <QuotaBar limit={card.limit} used={card.raw} />
+              <QuotaBar limit={card.limit} used={card.used} />
             </div>
           ))}
         </div>
@@ -80,7 +99,11 @@ function TenantInner({ orgId }: { orgId: string }) {
         <div className="ops-empty">暂无配额数据</div>
       )}
       <article className="ops-panel" style={{ marginBottom: 17 }}>
-        <h2 className="ops-h2">检索趋势</h2>
+        <div className="ops-pair">
+          <h2 className="ops-h2">检索趋势</h2>
+          <FilterBar time="day" granularity={false} />
+        </div>
+        <p className="ops-muted">日期只影响本图，按日统计。</p>
         <TrendChart data={data.series} series={[{ key: "searches", name: "检索次数" }]} />
       </article>
       <article className="ops-panel" style={{ marginBottom: 17 }}>
@@ -98,13 +121,15 @@ function TenantInner({ orgId }: { orgId: string }) {
             <tbody>
               {data.kbs.map((kb) => (
                 <tr key={kb.kbId}>
-                  <td className="ops-row">
-                    <Link href={`/tenants/${orgId}/kbs/${kb.kbId}?${params.toString()}`}>{kb.kbId.slice(0, 8)}</Link>
-                    <CopyId id={kb.kbId} />
+                  <td>
+                    <Link href={`/tenants/${orgId}/kbs/${kb.kbId}?${params.toString()}`}>{kb.name || kb.kbId.slice(0, 8)}</Link>
+                    <div>
+                      <CopyId id={kb.kbId} />
+                    </div>
                   </td>
                   <td>{kb.kind}</td>
                   <td className="num">{formatCount(kb.readyDocs)}</td>
-                  <td className="num">{kb.unmeasuredDocs !== "0" ? `≥${kb.measuredTokens}` : formatCount(kb.measuredTokens)}</td>
+                  <td className="num">{kb.unmeasuredDocs !== "0" ? `≥ ${formatCount(kb.measuredTokens)}` : formatCount(kb.measuredTokens)}</td>
                 </tr>
               ))}
             </tbody>
@@ -112,7 +137,9 @@ function TenantInner({ orgId }: { orgId: string }) {
         </div>
       </article>
       <article className="ops-panel">
-        <h2 className="ops-h2">最近计量事件</h2>
+        <h2 className="ops-h2">最近事件</h2>
+        <p className="ops-muted">最近 50 条，不随上方趋势日期变化。</p>
+        {data.events.length === 0 ? <LoadState empty emptyHint="暂无最近事件。" /> : null}
         <div className="ops-table-wrap">
           <table className="ops-table">
             <thead>
@@ -125,9 +152,9 @@ function TenantInner({ orgId }: { orgId: string }) {
             <tbody>
               {data.events.map((event) => (
                 <tr key={String(event.id)}>
-                  <td>{String(event.occurredAt)}</td>
+                  <td>{formatStamp(String(event.occurredAt ?? ""))}</td>
                   <td>{String(event.kind)}</td>
-                  <td>{String(event.label)}</td>
+                  <td title={String(event.label ?? "")}>{String(event.label ?? "—")}</td>
                 </tr>
               ))}
             </tbody>
