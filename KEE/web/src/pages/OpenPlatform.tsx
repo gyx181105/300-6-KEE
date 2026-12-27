@@ -1,3 +1,5 @@
+import { Copy } from "./PlatformCopy";
+import { ToolCenter } from "./ToolCenter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Code2, KeyRound, Play } from "lucide-react";
@@ -22,26 +24,6 @@ const row = "flex items-center gap-2 flex-wrap";
 const date = (s: string) => new Date(s).toLocaleString(lang);
 type Secret = { id: string; key: string };
 
-function Copy({ text }: { text: string }) {
-  const [label, set] = useState(t.copy);
-  return (
-    <Button
-      size="sm"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          set(t.copied);
-        } catch {
-          set(t.manual);
-        }
-        setTimeout(() => set(t.copy), 1800);
-      }}
-    >
-      {label}
-    </Button>
-  );
-}
-
 export function OpenPlatform() {
   const kb = useKbId();
   return <Platform key={kb} kb={kb} />;
@@ -54,6 +36,7 @@ function Platform({ kb }: { kb: string }) {
     queryFn: () => request<{ keys: KeyInfo[] }>(path),
     retry: false,
   });
+  const [hub, setHub] = useState(false);
   const [show, setShow] = useState(false);
   const [name, setName] = useState("");
   const [days, setDays] = useState("90");
@@ -131,200 +114,234 @@ function Platform({ kb }: { kb: string }) {
             <Copy text={kb} />
           </p>
         </header>
-        <div className="grid gap-6 lg:grid-cols-2 items-start">
-          <section className={panel}>
-            <div className={row + " justify-between"}>
-              <h2 className={row + " font-semibold"}>
-                <KeyRound size={17} /> API Keys
-              </h2>
-              <div className={row}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => keys.refetch()}
-                >
-                  {t.refresh}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={busy || !!secret}
-                  onClick={() => setShow(!show)}
-                >
-                  {show ? t.cancel : t.create}
-                </Button>
-              </div>
-            </div>
-            {show && (
-              <form
-                className="space-y-4 border-y border-line py-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void change("create");
-                }}
-              >
-                <label className="grid gap-1">
-                  {t.name}
-                  <Input
-                    required
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={t.example}
-                  />
-                </label>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <label className="grid gap-1">
-                    {t.days}
-                    <Input
-                      required
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={days}
-                      onChange={(e) => setDays(e.target.value)}
-                    />
-                  </label>
-                  <label className="grid gap-1">
-                    {t.limit}
-                    <Input
-                      type="number"
-                      min={1}
-                      max={1000000000}
-                      value={limit}
-                      placeholder={t.unlimited}
-                      onChange={(e) => setLimit(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <div className="space-y-2">
-                  <p>{t.scope}</p>
-                  {modes.map((m) => (
-                    <Checkbox
-                      key={m}
-                      label={m.toUpperCase()}
-                      hint={t[m]}
-                      checked={scopes.includes(m)}
-                      onChange={(v) =>
-                        setScopes(
-                          v ? [...scopes, m] : scopes.filter((s) => s !== m),
-                        )
-                      }
-                    />
-                  ))}
-                </div>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={!name.trim() || !scopes.length}
-                  busy={busy}
-                >
-                  {t.create}
-                </Button>
-              </form>
-            )}
-            {secret && (
-              <div
-                className="space-y-3 rounded-panel border border-line p-4"
-                role="status"
-              >
-                <p>{t.once}</p>
-                <code className="block text-small break-all select-all">
-                  {secret.key}
-                </code>
-                <div className={row}>
-                  <Copy text={secret.key} />
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setKey(secret.key);
-                      document.getElementById("open-query")?.focus();
-                    }}
-                  >
-                    {t.use}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setSecret(undefined)}
-                  >
-                    {t.close}
-                  </Button>
-                </div>
-              </div>
-            )}
-            {(error || keys.isError) && (
-              <p role="alert">{error || keys.error?.message}</p>
-            )}
-            {keys.isPending && <p>{S.nav.loading}</p>}
-            {keys.data?.keys.length === 0 && !show && (
-              <p className={hint}>{t.none}</p>
-            )}
-            <div className="max-h-96 overflow-y-auto u-scroll divide-y divide-line">
-              {keys.data?.keys.map((item) => {
-                const active = !item.revoked_at && !item.expired;
-                return (
-                  <article key={item.id} className="py-3 space-y-2">
-                    <div className={row + " justify-between"}>
-                      <strong className="break-all">{item.name}</strong>
-                      <span className={hint}>
-                        {item.revoked_at
-                          ? t.revoked
-                          : item.expired
-                            ? t.expired
-                            : t.active}
-                      </span>
-                    </div>
-                    <p className={hint}>
-                      <code>{item.prefix}…</code> · {item.scopes.join(" / ")}
-                    </p>
-                    <p className={hint}>
-                      {t.expires} {date(item.expires_at)}
-                      <br />
-                      {t.used}{" "}
-                      {item.last_used_at ? date(item.last_used_at) : "—"}
-                    </p>
-                    <div className={row + " justify-between"}>
-                      <span>
-                        {t.month} {item.calls} / {item.monthly_limit ?? "∞"}
-                      </span>
-                      {active && (
-                        <div className={row}>
-                          <Button
-                            size="sm"
-                            disabled={busy || !!secret || show}
-                            onClick={() =>
-                              setPending({ action: "rotate", item })
-                            }
-                          >
-                            {t.rotate}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() =>
-                              setPending({ action: "revoke", item })
-                            }
-                          >
-                            {t.revoke}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-            <p className={hint}>{t.usage}</p>
-          </section>
-          <ConsolePanel
+        <div className={row}>
+          <Button
+            aria-pressed={!hub}
+            variant={!hub ? "primary" : "secondary"}
+            onClick={() => setHub(false)}
+          >
+            {S.toolHub.manage}
+          </Button>
+          <Button
+            aria-pressed={hub}
+            variant={hub ? "primary" : "secondary"}
+            onClick={() => setHub(true)}
+          >
+            {S.toolHub.hub}
+          </Button>
+        </div>
+        {hub ? (
+          <ToolCenter
             kb={kb}
             credential={key}
             setKey={setKey}
             refresh={() => keys.refetch()}
           />
-        </div>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-2 items-start">
+            <section className={panel}>
+              <div className={row + " justify-between"}>
+                <h2 className={row + " font-semibold"}>
+                  <KeyRound size={17} /> API Keys
+                </h2>
+                <div className={row}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => keys.refetch()}
+                  >
+                    {t.refresh}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busy || !!secret}
+                    onClick={() => setShow(!show)}
+                  >
+                    {show ? t.cancel : t.create}
+                  </Button>
+                </div>
+              </div>
+              {show && (
+                <form
+                  className="space-y-4 border-y border-line py-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void change("create");
+                  }}
+                >
+                  <label className="grid gap-1">
+                    {t.name}
+                    <Input
+                      required
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={t.example}
+                    />
+                  </label>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <label className="grid gap-1">
+                      {t.days}
+                      <Input
+                        required
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={days}
+                        onChange={(e) => setDays(e.target.value)}
+                      />
+                    </label>
+                    <label className="grid gap-1">
+                      {t.limit}
+                      <Input
+                        type="number"
+                        min={1}
+                        max={1000000000}
+                        value={limit}
+                        placeholder={t.unlimited}
+                        onChange={(e) => setLimit(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="space-y-2">
+                    <p>{t.scope}</p>
+                    {modes.map((m) => (
+                      <Checkbox
+                        key={m}
+                        label={m.toUpperCase()}
+                        hint={t[m]}
+                        checked={scopes.includes(m)}
+                        onChange={(v) =>
+                          setScopes(
+                            v ? [...scopes, m] : scopes.filter((s) => s !== m),
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={!name.trim() || !scopes.length}
+                    busy={busy}
+                  >
+                    {t.create}
+                  </Button>
+                </form>
+              )}
+              {secret && (
+                <div
+                  className="space-y-3 rounded-panel border border-line p-4"
+                  role="status"
+                >
+                  <p>{t.once}</p>
+                  <code className="block text-small break-all select-all">
+                    {secret.key}
+                  </code>
+                  <div className={row}>
+                    <Copy text={secret.key} />
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setKey(secret.key);
+                        document.getElementById("open-query")?.focus();
+                      }}
+                    >
+                      {t.use}
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setKey(secret.key);
+                        setHub(true);
+                      }}
+                    >
+                      {S.toolHub.use}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setSecret(undefined)}
+                    >
+                      {t.close}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {(error || keys.isError) && (
+                <p role="alert">{error || keys.error?.message}</p>
+              )}
+              {keys.isPending && <p>{S.nav.loading}</p>}
+              {keys.data?.keys.length === 0 && !show && (
+                <p className={hint}>{t.none}</p>
+              )}
+              <div className="max-h-96 overflow-y-auto u-scroll divide-y divide-line">
+                {keys.data?.keys.map((item) => {
+                  const active = !item.revoked_at && !item.expired;
+                  return (
+                    <article key={item.id} className="py-3 space-y-2">
+                      <div className={row + " justify-between"}>
+                        <strong className="break-all">{item.name}</strong>
+                        <span className={hint}>
+                          {item.revoked_at
+                            ? t.revoked
+                            : item.expired
+                              ? t.expired
+                              : t.active}
+                        </span>
+                      </div>
+                      <p className={hint}>
+                        <code>{item.prefix}…</code> · {item.scopes.join(" / ")}
+                      </p>
+                      <p className={hint}>
+                        {t.expires} {date(item.expires_at)}
+                        <br />
+                        {t.used}{" "}
+                        {item.last_used_at ? date(item.last_used_at) : "—"}
+                      </p>
+                      <div className={row + " justify-between"}>
+                        <span>
+                          {t.month} {item.calls} / {item.monthly_limit ?? "∞"}
+                        </span>
+                        {active && (
+                          <div className={row}>
+                            <Button
+                              size="sm"
+                              disabled={busy || !!secret || show}
+                              onClick={() =>
+                                setPending({ action: "rotate", item })
+                              }
+                            >
+                              {t.rotate}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() =>
+                                setPending({ action: "revoke", item })
+                              }
+                            >
+                              {t.revoke}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <p className={hint}>{t.usage}</p>
+            </section>
+            <ConsolePanel
+              kb={kb}
+              credential={key}
+              setKey={setKey}
+              refresh={() => keys.refetch()}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

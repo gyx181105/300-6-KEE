@@ -10,6 +10,31 @@
 import type { Strings } from "./en";
 
 export const zh: Strings = {
+  toolHub: {
+    hub: "AI 工具中心",
+    manage: "密钥与调试",
+    discover: "发现工具",
+    read: "查看当前密钥授权的工具。发现操作不扣密钥月额度。",
+    authorized: "已授权工具",
+    empty: "该密钥没有可用工具",
+    simulate: "模拟 Agent 调用",
+    explain: "手动模拟模型选择工具。发送时会真实调用 KEE 并计入额度。",
+    args: "工具参数（JSON）",
+    invalid: "请输入包含非空 query 的 JSON 对象。",
+    sample: "材料验收需要哪些文件？",
+    preview: "模拟模型输出",
+    reply: "回传给模型的工具消息",
+    integration: "接入代码",
+    compat: "三个选项均使用 Chat Completions 兼容格式，请选择支持工具调用的模型。",
+    instructions: "在服务端配置 KEE_API_KEY、MODEL_BASE_URL、MODEL_API_KEY、MODEL_NAME。可用 KEE_BASE_URL 覆盖当前站点。模型会收到检索内容，请确认数据授权。",
+    mcp: "MCP 使用独立的个人访问令牌。将占位符替换为仅限本库的只读令牌，客户端通过 tools/list 获取 MCP 工具。",
+    pat: "管理个人令牌",
+    use: "在工具中心使用",
+    placeholder: "输入 API Key 后点击「发现工具」，查看可复制的工具定义和调用示例。",
+    run: "执行工具",
+    schema: "参数定义",
+    warning: "请先配置工作区对话模型，调用可能产生额外费用。",
+  },
   platform: {
     title: "开放平台",
     intro: "通过 REST API 让外部应用访问当前知识库。每把密钥仅限本库。",

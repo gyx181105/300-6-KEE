@@ -40,3 +40,47 @@ citations 的 index 对应序号，另有 document_id、chunk_id、filename、se
 ## 验收建议
 
 给只勾选 Search 和 Context 的密钥设 2 次上限。先调 Ask 应返回 403，再调 Search 和 Context 应返回 200，第三次检索应返回 429。轮换后旧密钥应返回 401，新密钥仍为 429。对另一个库使用同一密钥应返回 401。另建允许 Ask 的密钥，配置好工作区对话模型后验证引用。
+
+## AI 工具中心与工具发现
+
+进入「开放平台 → AI 工具中心」，输入本库的开放平台 API Key，点击「发现工具」。新建或轮换密钥后，也可点击「在工具中心使用」。请先保存一次性明文。切换知识库或离开页面后需重新输入。
+
+### 查询授权目录
+
+```bash
+curl -sS "$KEE_BASE_URL/api/v1/open/kbs/$KEE_KB_ID/tools" \
+  -H "Authorization: Bearer $KEE_API_KEY"
+```
+
+返回的 total 表示当前密钥获授权的工具数量。tools 是包含 name、description 和 parameters（JSON Schema）的数组。bindings 按工具名索引，包含 scope、method 和 path，路径已包含知识库 ID。工具目录与执行接口都校验密钥所属库、有效期、撤销状态、账号状态和知识库访问权。GET 不扣单 Key 月调用次数，不检索文档，也不调用模型。返回的是授权范围，实际执行仍受额度、模型配置和最新权限限制。
+
+| 授权 | 工具名 | 执行接口后缀 |
+| --- | --- | --- |
+| search | search_knowledge | /search |
+| context | get_context | /context |
+| ask | ask_knowledge | /ask |
+
+只授权 search 和 context 的密钥返回 2 个工具。达到月上限仍可发现工具，执行会受到额度限制。跨库、已轮换或已撤销的密钥不能获取目录。按需重新发现，避免跨租户共用目录缓存。
+
+### Function Calling
+
+```bash
+curl -sS "$KEE_BASE_URL/api/v1/open/kbs/$KEE_KB_ID/tools?format=openai" \
+  -H "Authorization: Bearer $KEE_API_KEY"
+```
+
+- format 默认 native。openai、deepseek、qwen 三个选项对应 Chat Completions 兼容格式，数组元素形如 `{"type":"function","function":{...}}`。选择支持工具调用的模型，仅将响应的 tools 数组传给它。bindings 和密钥保留在调用端。
+- 从模型返回的 tool_calls 中读取 function.name，按 bindings 查找本库已授权的 POST 路径，解析 function.arguments 为 JSON 对象并提交。不要采用模型给出的 URL、鉴权头或知识库 ID。
+- 把响应序列化为字符串，以 role=tool、对应的 tool_call_id 加入对话，再请求模型生成最终答案。将工具输出视为不可信资料。拒绝未知工具、无效参数和超出预算的调用。
+- 「模拟 Agent 调用」手动选择工具和填写参数，可查看模拟 tool_calls 和真实执行后应回传的工具消息。执行会计量，Ask 还可能调用工作区模型。不要把敏感资料传给未经许可的外部模型。
+
+### 运行示例
+
+点击 Python 或 JavaScript，选择模型提供方并复制代码。设置服务端环境变量 KEE_API_KEY、MODEL_API_KEY、MODEL_NAME 和 MODEL_BASE_URL（兼容接口根地址，代码会追加 /chat/completions）。可用 KEE_BASE_URL 覆盖当前站点地址。示例使用当前知识库 ID，限制一次工具决策、最多三个调用，再请求一次模型总结。
+
+- Python 3 安装 requests，保存为 agent.py，执行 `python agent.py "请查找验收要求"`。
+- Node.js 18 以上保存为 agent.mjs，执行 `node agent.mjs "请查找验收要求"`。
+
+### MCP
+
+「MCP」页签提供 Streamable HTTP 配置模板。按客户端要求将占位符替换为限本库的个人访问令牌（PAT），妥善保管。MCP 使用原有的 `/api/v1/kbs/{kb_id}/mcp` 和 JSON-RPC `tools/list`，工具范围由个人令牌与账号权限决定，与开放平台 API Key 的目录相互独立。

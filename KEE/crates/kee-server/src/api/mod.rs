@@ -432,6 +432,7 @@ pub fn router(state: AppState, cfg: &AppConfig) -> Router {
         .route("/kbs/{id}/api-keys", get(open::list).post(open::issue))
         .route("/kbs/{id}/api-keys/{key}", axum::routing::delete(open::revoke))
         .route("/kbs/{id}/api-keys/{key}/rotate", post(open::rotate))
+        .route("/open/kbs/{id}/tools", get(open::discover))
         .route("/open/kbs/{id}/{action}", post(open::call))
         .route("/kbs/{id}/search", post(search_routes::search))
         .route("/kbs/{id}/chat", post(chat::chat))

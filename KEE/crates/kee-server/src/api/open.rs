@@ -268,6 +268,114 @@ fn pack(hits: &[retrieval::ScoredChunk], budget: usize, limit: usize) -> (String
     (context, sources)
 }
 
+struct Access {
+    digest: Vec<u8>,
+    scopes: Vec<String>,
+    workspace_id: Uuid,
+}
+
+// Both discovery and execution check the current owner and KB membership.
+// Only execution consumes a key call (ADMIT rechecks the key under a row lock).
+async fn authorize(st: &AppState, kb: Uuid, headers: &HeaderMap) -> AppResult<Access> {
+    let digest = hash(bearer(headers)?);
+    let (owner, scopes): (Uuid, Vec<String>) = sqlx::query_as(
+        "SELECT user_id,scopes FROM open_api_keys
+         WHERE digest=$1 AND kb_id=$2 AND revoked_at IS NULL AND expires_at>now()",
+    )
+    .bind(&digest)
+    .bind(kb)
+    .fetch_optional(&st.pool)
+    .await?
+    .ok_or(AppError::Unauthorized)?;
+    let user = kee_store::accounts::find_user_by_id(&st.pool, owner)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+    let base = kee_store::access::require_kb(&st.pool, &user, kb, Role::Viewer).await?;
+    meter::enter(&st.pool, user.org_id).await?;
+    Ok(Access {
+        digest,
+        scopes,
+        workspace_id: base.workspace_id,
+    })
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Format {
+    #[default]
+    Native,
+    OpenAI,
+    DeepSeek,
+    Qwen,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Discovery {
+    #[serde(default)]
+    format: Format,
+}
+
+fn catalog(kb: Uuid, scopes: &[String], format: Format) -> Value {
+    let mut tools = Vec::new();
+    let mut bindings = serde_json::Map::new();
+    for mode in MODES {
+        if !scopes.iter().any(|s| s == mode) {
+            continue;
+        }
+        let (name, description) = match mode {
+            "search" => (
+                "search_knowledge",
+                "Find ranked original passages, filenames and scores in the authorized knowledge base. Use for source lookup.",
+            ),
+            "context" => (
+                "get_context",
+                "Get deduplicated, numbered evidence within a token budget. Use when you will compose the answer yourself.",
+            ),
+            "ask" => (
+                "ask_knowledge",
+                "Ask the knowledge base's chat model for an answer with evidence. The answer can be null. This may incur additional model charges.",
+            ),
+            _ => continue,
+        };
+        let mut properties = json!({
+            "query":{"type":"string","description":"A specific question or search phrase in the user's language.","minLength":1,"maxLength":4000},
+            "top_k":{"type":"integer","description":"Maximum number of passages.","minimum":1,"maximum":30,"default":8}
+        });
+        if mode != "search" {
+            properties["max_tokens"] = json!({"type":"integer","minimum":64,"maximum":16384,"default":4096,"description":"Evidence budget in cl100k_base tokens, not model output length."});
+            properties["include_citations"] = json!({"type":"boolean","default":true,"description":"Include source metadata for numbered passages."});
+        }
+        let function = json!({"name":name,"description":description,"parameters":{
+            "type":"object","properties":properties,"required":["query"],"additionalProperties":false
+        }});
+        bindings.insert(
+            name.into(),
+            json!({"scope":mode,"method":"POST","path":format!("/api/v1/open/kbs/{kb}/{mode}")}),
+        );
+        tools.push(match format {
+            Format::Native => function,
+            Format::OpenAI | Format::DeepSeek | Format::Qwen => {
+                json!({"type":"function","function":function})
+            }
+        });
+    }
+    json!({"total":tools.len(),"tools":tools,"bindings":bindings})
+}
+
+pub async fn discover(
+    State(st): State<AppState>,
+    Path(kb): Path<Uuid>,
+    headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<Discovery>,
+) -> ApiResult<([(&'static str, &'static str); 1], Json<Value>)> {
+    let access = authorize(&st, kb, &headers).await?;
+    Ok((
+        [("cache-control", "private, no-store")],
+        Json(catalog(kb, &access.scopes, q.format)),
+    ))
+}
+
 pub async fn call(
     State(st): State<AppState>,
     Path((kb, mode)): Path<(Uuid, String)>,
@@ -277,18 +385,12 @@ pub async fn call(
     if !MODES.contains(&mode.as_str()) {
         return Err(AppError::NotFound.into());
     }
-    let digest = hash(bearer(&headers)?);
-    let (owner, allowed): (Uuid, bool) = sqlx::query_as(
-        "SELECT user_id,$3=ANY(scopes) FROM open_api_keys
-        WHERE digest=$1 AND kb_id=$2 AND revoked_at IS NULL AND expires_at>now()",
-    )
-    .bind(&digest)
-    .bind(kb)
-    .bind(&mode)
-    .fetch_optional(&st.pool)
-    .await?
-    .ok_or(AppError::Unauthorized)?;
-    if !allowed {
+    let Access {
+        digest,
+        scopes,
+        workspace_id,
+    } = authorize(&st, kb, &headers).await?;
+    if !scopes.contains(&mode) {
         return Err(AppError::CodedForbidden {
             code: "key_scope_denied",
             message: "API key does not permit this operation".into(),
@@ -296,13 +398,8 @@ pub async fn call(
         .into());
     }
     let (k, budget) = req.validate()?;
-    let user = kee_store::accounts::find_user_by_id(&st.pool, owner)
-        .await?
-        .ok_or(AppError::Unauthorized)?;
-    let base = kee_store::access::require_kb(&st.pool, &user, kb, Role::Viewer).await?;
-    meter::enter(&st.pool, user.org_id).await?;
     let chat = if mode == "ask" {
-        let s = kee_store::settings::get(&st.pool, base.workspace_id)
+        let s = kee_store::settings::get(&st.pool, workspace_id)
             .await?
             .filter(|s| s.chat_ready())
             .ok_or_else(|| {
@@ -331,7 +428,7 @@ pub async fn call(
         as_of: None,
         filter: None,
     };
-    let page = retrieval::hybrid_scored(&st, kb, base.workspace_id, query, opts, None).await?;
+    let page = retrieval::hybrid_scored(&st, kb, workspace_id, query, opts, None).await?;
     let mut out = json!({"mode":mode,"kb_id":kb,"vector_used":page.vector_used,"empty":page.results.is_empty()});
     if mode == "search" {
         out["results"] = json!(page.results);
@@ -456,5 +553,57 @@ mod tests {
         assert_eq!(c[1]["chunk_id"], json!(hits[2].chunk.chunk.id));
         assert_eq!(pack(&hits, 64, 1).0, "[1] a b");
         assert!(pack(&[], 64, 3).1.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod discovery_tests {
+    use super::*;
+    #[test]
+    fn only_authorized_bindings_are_exposed() {
+        let kb = Uuid::new_v4();
+        for mask in 0..8 {
+            let scopes: Vec<_> = MODES
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, s)| s.to_string())
+                .collect();
+            let data = catalog(kb, &scopes, Format::Native);
+            assert_eq!(data["total"], scopes.len());
+            assert_eq!(data["bindings"].as_object().unwrap().len(), scopes.len());
+            for (mode, t) in scopes.iter().zip(data["tools"].as_array().unwrap()) {
+                let name = t["name"].as_str().unwrap();
+                let binding = &data["bindings"][name];
+                assert_eq!(binding["scope"], mode.as_str());
+                assert_eq!(binding["path"], format!("/api/v1/open/kbs/{kb}/{mode}"));
+                let p = &t["parameters"];
+                assert_eq!(p["required"], json!(["query"]));
+                assert_eq!(p["additionalProperties"], false);
+                assert_eq!(p["properties"]["max_tokens"].is_object(), mode != "search");
+                assert_eq!(
+                    p["properties"]["include_citations"].is_object(),
+                    mode != "search"
+                );
+            }
+        }
+    }
+    #[test]
+    fn compatible_tools_do_not_expose_transport_metadata_to_models() {
+        let scopes = MODES.map(str::to_owned);
+        let kb = Uuid::nil();
+        let native = catalog(kb, &scopes, Format::Native);
+        for provider in ["openai", "deepseek", "qwen"] {
+            let q: Discovery = serde_json::from_value(json!({"format":provider})).unwrap();
+            let data = catalog(kb, &scopes, q.format);
+            assert_eq!(data["bindings"], native["bindings"]);
+            for i in 0..3 {
+                assert_eq!(
+                    data["tools"][i],
+                    json!({"type":"function","function":native["tools"][i]})
+                );
+            }
+        }
+        assert!(serde_json::from_value::<Discovery>(json!({"format":"other"})).is_err());
     }
 }

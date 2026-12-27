@@ -3,6 +3,31 @@
 //
 // 加新文案时先加在这里，再补其余语言包——顺序反了会得到一个类型错误，那正是本意。
 export const en = {
+  toolHub: {
+    hub: "AI tool center",
+    manage: "Keys & console",
+    discover: "Discover tools",
+    read: "List tools authorized for this key. Discovery does not consume monthly key calls.",
+    authorized: "Authorized tools",
+    empty: "No tools available for this key",
+    simulate: "Simulate an agent call",
+    explain: "Choose a tool in place of the model. Sending makes a live, metered KEE request.",
+    args: "Tool arguments (JSON)",
+    invalid: "Enter a JSON object with a non-empty query.",
+    sample: "What documents are required for acceptance?",
+    preview: "Simulated model output",
+    reply: "Tool message for the model",
+    integration: "Integration code",
+    compat: "All three options use the Chat Completions format. Choose a model that supports tool calls.",
+    instructions: "Set KEE_API_KEY, MODEL_BASE_URL, MODEL_API_KEY and MODEL_NAME server-side. KEE_BASE_URL overrides this site. Check authorization before sending evidence to the model.",
+    mcp: "MCP uses a separate personal access token. Replace the placeholder with a read-only token for this KB. Clients discover MCP tools via tools/list.",
+    pat: "Manage personal tokens",
+    use: "Use in tool center",
+    placeholder: "Enter an API key and discover tools to view schemas and examples.",
+    run: "Execute tool",
+    schema: "Parameters",
+    warning: "Requires a workspace chat model. Additional charges may apply.",
+  },
   platform: {
     title: "Open platform",
     intro: "Connect applications via REST. Each key is restricted to this knowledge base.",

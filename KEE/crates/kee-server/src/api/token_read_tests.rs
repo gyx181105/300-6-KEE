@@ -547,6 +547,16 @@ async fn open_platform_http() -> anyhow::Result<()> {
         let id = issued["id"].as_str().unwrap();
         let (_, list) = call(Method::GET, keys.clone(), f.session.clone(), json!({})).await?;
         anyhow::ensure!(!list.to_string().contains(&key));
+        let discover = |kb: Uuid, secret: &str, suffix: &str| {
+            call(Method::GET, format!("/open/kbs/{kb}/tools{suffix}"), secret.to_owned(), json!({}))
+        };
+        let (status, catalog) = discover(f.kb, &key, "").await?;
+        anyhow::ensure!(status == StatusCode::OK && catalog["total"] == 2);
+        anyhow::ensure!(catalog["tools"][0]["name"] == "search_knowledge");
+        anyhow::ensure!(catalog["bindings"]["get_context"]["scope"] == "context");
+        anyhow::ensure!(!catalog.to_string().contains("ask_knowledge") && !catalog.to_string().contains(&key));
+        anyhow::ensure!(discover(f.other_kb, &key, "").await?.0 == StatusCode::UNAUTHORIZED);
+        anyhow::ensure!(discover(f.kb, &f.session, "").await?.0 == StatusCode::UNAUTHORIZED);
         let invoke = |kb: Uuid, mode: &str, secret: &str| {
             call(Method::POST, format!("/open/kbs/{kb}/{mode}"), secret.to_owned(), json!({"query":"harvest"}))
         };
@@ -558,12 +568,16 @@ async fn open_platform_http() -> anyhow::Result<()> {
         let (_, rotated) = call(Method::POST,format!("{keys}/{id}/rotate"),f.session.clone(),json!({})).await?;
         let next = rotated["key"].as_str().unwrap();
         anyhow::ensure!(invoke(f.kb,"search",&key).await?.0 == StatusCode::UNAUTHORIZED);
+        anyhow::ensure!(discover(f.kb, &key, "").await?.0 == StatusCode::UNAUTHORIZED);
         let (_, data) = invoke(f.kb,"context",next).await?;
         anyhow::ensure!(data["context"] == "[1] harvest notes" && data["citations"][0]["filename"] == "docs/a.md", "{data}");
         anyhow::ensure!(invoke(f.kb,"search",next).await?.0 == StatusCode::TOO_MANY_REQUESTS);
+        let (status, compatible) = discover(f.kb, next, "?format=qwen").await?;
+        anyhow::ensure!(status == StatusCode::OK && compatible["tools"][1]["function"] == catalog["tools"][1]);
         call(Method::DELETE,format!("{keys}/{id}"),f.session.clone(),json!({})).await?;
         anyhow::ensure!(invoke(f.kb,"context",next).await?.0 == StatusCode::UNAUTHORIZED);
 
+        anyhow::ensure!(discover(f.kb, next, "").await?.0 == StatusCode::UNAUTHORIZED);
         // Use a local OpenAI-compatible stub. It only answers when the indexed
         // evidence actually reached the chat client.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
@@ -589,6 +603,8 @@ async fn open_platform_http() -> anyhow::Result<()> {
             json!({"name":"assistant","scopes":["ask"],"expires_in_days":1}),
         ).await?;
         let ask_key = ask["key"].as_str().unwrap();
+        let (_, single) = discover(f.kb, ask_key, "?format=openai").await?;
+        anyhow::ensure!(single["total"] == 1 && single["tools"][0]["function"]["name"] == "ask_knowledge");
         let (status, reply) = invoke(f.kb, "ask", ask_key).await?;
         server.abort();
         anyhow::ensure!(status == StatusCode::OK && reply["answer"] == "Harvest [1]", "{status}: {reply}");
