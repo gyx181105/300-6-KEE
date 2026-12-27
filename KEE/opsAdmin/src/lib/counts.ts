@@ -21,8 +21,12 @@ export function sumSeriesField(
 ): { total: string | null; incomplete: boolean } {
   let total = "0";
   let seen = false;
+  let incomplete = false;
   for (const point of series) {
-    if (point.coverage === "none") return { total: null, incomplete: true };
+    if (point.coverage === "none") {
+      incomplete = true;
+      continue;
+    }
     const raw = point[key] ?? (zeroKey ? point[zeroKey] : null);
     if (raw == null || raw === "") {
       if (point.coverage === "zero") {
@@ -36,5 +40,5 @@ export function sumSeriesField(
     seen = true;
   }
   if (!seen && series.length > 0) return { total: null, incomplete: true };
-  return { total, incomplete: false };
+  return { total, incomplete };
 }

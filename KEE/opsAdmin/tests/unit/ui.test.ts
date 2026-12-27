@@ -19,6 +19,16 @@ describe("ops ui helpers", () => {
         ],
         "searches",
       ),
+    ).toEqual({ total: "3", incomplete: true });
+    expect(
+      sumSeriesField(
+        [
+          { coverage: "none", searches: null, model_calls: null },
+          { coverage: "none", searches: null, model_calls: null },
+        ],
+        "model_calls",
+        "modelCalls",
+      ),
     ).toEqual({ total: null, incomplete: true });
     expect(
       sumSeriesField(

@@ -85,7 +85,7 @@
 | 第 1 卡 | 用户总数 snapshots.tenants，副行显示区间新增 newTenants | 进入用户管理，不能声称已筛选为新增用户 |
 | 第 2 卡 | 活跃用户 activeTenants，副行 activeRate，说明资源活跃定义 | 展示口径帮助，分母缺失显示 — |
 | 第 3 卡 | 所选区间检索次数，汇总 series.searches。副行另列 monthSearches，明确当前配额月 | 进入 /usage?channel=search，保留区间。序列不完整时只展示本月值并明确标签 |
-| 第 4 卡 | 区间模型调用，汇总 series.model_calls | 进入 /usage?channel=model，缺桶或未知标记数据不完整，禁止补零 |
+| 第 4 卡 | 区间模型调用，汇总 series.model_calls | 进入 /usage?channel=model，缺桶或未知标记数据不完整，禁止补零；已有计量的时段仍合计展示 |
 | 左中 | 用量趋势。按 bucket 绘制搜索与模型两条线，统一单位“次” | 图例开关、悬浮或触摸读值、键盘查看等价数据表 |
 | 右中 | 默认用 applications 显示应用分布，注明用户归属。选择按套餐后按需取 resources.plans | 环心显示对应分类总用户数。应用项进入 /tenants 并传 application。套餐项仅在可映射到有效 plan 时下钻 |
 | 左下 | 配额预警，首页先露出 4 条，可展开查看接口返回的 Top 10 | 显示用户、资源、已用、使用率、状态。名称缺失用短 ID，点击进详情。完整风险入口指向 /resources |

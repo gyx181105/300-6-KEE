@@ -32,7 +32,7 @@ export function OverviewCards({
   const modelSpark = seriesHasGap(plotted, ["modelCalls"]) ? undefined : sparkValues(plotted, "modelPlot");
   const tokensIncomplete = Boolean(inputTokens.incomplete || outputTokens.incomplete);
   const tokenTotal =
-    !tokensIncomplete && inputTokens.total != null && outputTokens.total != null
+    inputTokens.total != null && outputTokens.total != null
       ? addDecimalStrings(inputTokens.total, outputTokens.total)
       : null;
   const tokenSpark = seriesHasGap(tokenPlotted, ["inputTokens", "outputTokens"])
@@ -75,19 +75,27 @@ export function OverviewCards({
       />
       <StatCard
         label="模型调用"
-        value={models.incomplete ? "—" : formatCount(models.total)}
-        hint={models.incomplete ? "部分时段暂无计量数据" : "区间次数，不与检索加总"}
+        value={models.total == null ? "—" : formatCount(models.total)}
+        hint={
+          models.total == null
+            ? "部分时段暂无计量数据"
+            : models.incomplete
+              ? "已合计有计量的时段，不与检索加总"
+              : "区间次数，不与检索加总"
+        }
         icon={<Cpu size={16} strokeWidth={1.75} />}
         href={hrefFor("/usage", params, { channel: "model" })}
         spark={modelSpark}
       />
       <StatCard
         label="Token 调用"
-        value={tokensIncomplete ? "—" : formatCount(tokenTotal)}
+        value={tokenTotal == null ? "—" : formatCount(tokenTotal)}
         hint={
-          tokensIncomplete
+          tokenTotal == null
             ? "部分时段暂无计量数据"
-            : `输入 ${formatCount(inputTokens.total)} · 输出 ${formatCount(outputTokens.total)}`
+            : tokensIncomplete
+              ? `已合计有计量的时段 · 输入 ${formatCount(inputTokens.total)} · 输出 ${formatCount(outputTokens.total)}`
+              : `输入 ${formatCount(inputTokens.total)} · 输出 ${formatCount(outputTokens.total)}`
         }
         icon={<Binary size={16} strokeWidth={1.75} />}
         href={hrefFor("/usage", params, { channel: "model" })}
