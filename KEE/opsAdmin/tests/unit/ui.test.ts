@@ -37,6 +37,9 @@ describe("ops ui helpers", () => {
     expect(hrefFor("/overview", current)).toBe("/overview?from=2026-01-01&to=2026-01-30");
     expect(hrefFor("/usage", current, { channel: "model" })).toContain("channel=model");
     expect(hrefFor("/usage", current, { channel: "model" })).not.toContain("page=");
+    expect(hrefFor("/tenants", current)).toBe("/tenants?risk=warn");
+    expect(hrefFor("/assets", current)).toBe("/assets");
+    expect(hrefFor("/resources", current)).toBe("/resources?risk=warn");
     expect(pageTitle("/tenants/abc")).toBe("租户详情");
   });
 

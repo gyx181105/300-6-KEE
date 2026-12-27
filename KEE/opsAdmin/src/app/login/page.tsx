@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { KeeLogo } from "@/components/KeeLogo";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { applyTheme } from "@/components/theme";
+import { httpErrorMessage } from "@/lib/http-error";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,19 +34,24 @@ export default function LoginPage() {
     if (busy) return;
     setBusy(true);
     setError("");
-    const response = await fetch("/api/ops/v1/session/login", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    const body = await response.json().catch(() => ({}));
-    setBusy(false);
-    if (!response.ok) {
-      setError(body.error?.message ?? "登录失败");
-      return;
+    try {
+      const response = await fetch("/api/ops/v1/session/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body) {
+        setError(body?.error?.message ?? httpErrorMessage(response.status, "登录失败"));
+        return;
+      }
+      router.push("/overview");
+    } catch {
+      setError("网络中断，请重试");
+    } finally {
+      setBusy(false);
     }
-    router.push("/overview");
   }
 
   return (
@@ -56,12 +63,16 @@ export default function LoginPage() {
           </div>
           <ThemeSwitch />
         </div>
+        <button type="button" className="ops-text-btn" style={{ marginTop: 8 }} onClick={() => applyTheme("system")}>
+          跟随系统
+        </button>
         <h1 style={{ fontSize: 22, margin: "18px 0 6px" }}>KEE SaaS 运营管理中心</h1>
         <p className="ops-muted">仅平台超级管理员可登录。只读查看，业务写操作仍在原后台完成。</p>
         <form onSubmit={onSubmit}>
           <label htmlFor="ops-email">邮箱</label>
           <input
             id="ops-email"
+            name="email"
             className="ops-input"
             autoComplete="username"
             placeholder="邮箱"
@@ -71,6 +82,7 @@ export default function LoginPage() {
           <label htmlFor="ops-password">密码</label>
           <input
             id="ops-password"
+            name="password"
             type="password"
             className="ops-input"
             autoComplete="current-password"

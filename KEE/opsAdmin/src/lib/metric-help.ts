@@ -1,12 +1,12 @@
 export const METRIC_HELP: Record<string, { definition: string; source: string }> = {
-  tenants: { definition: "当前仍存在的组织行数，含停用与无调用组织。", source: "kee_ops.v_tenants" },
-  newTenants: { definition: "区间内按 organizations.created_at 新增的组织。硬删除无法恢复历史。", source: "kee_ops.v_tenants" },
-  activeTenants: { definition: "区间内至少一次准入检索或已记录模型调用的去重组织，标为资源活跃。", source: "kee_ops.v_daily" },
-  monthSearches: { definition: "本月上海自然月的准入检索次数。", source: "kee_ops.v_daily" },
-  sourceTokens: { definition: "就绪且未删除文档的 cl100k_base 原文 Token；未测单独计数。", source: "kee_ops.v_kb_assets" },
-  billedStorage: { definition: "resource_space 计费字节，含回收站，不是物理磁盘占用。", source: "kee_ops.mv_space" },
-  periodSearches: { definition: "所选区间内准入检索次数汇总。序列不完整时不把缺失桶补零。", source: "kee_ops.v_daily" },
-  periodModelCalls: { definition: "所选区间内已记录模型调用次数。缺桶或未知时标记数据不完整。", source: "kee_ops.v_daily" },
+  tenants: { definition: "当前仍存在的组织数，含停用与无调用组织。", source: "当前租户快照" },
+  newTenants: { definition: "区间内新增的组织。硬删除无法恢复历史。", source: "当前租户快照" },
+  activeTenants: { definition: "区间内至少一次检索准入或已记录模型调用的去重组织，标为资源活跃。", source: "区间日报" },
+  monthSearches: { definition: "本月上海自然月的检索准入次数。", source: "本月配额" },
+  sourceTokens: { definition: "就绪且未删除文档的原文 Tokens；未计量文档单独计数。", source: "当前资产快照" },
+  billedStorage: { definition: "计费存储含回收站，不是物理磁盘占用。", source: "当前空间快照" },
+  periodSearches: { definition: "所选区间内检索准入次数汇总。部分时段暂无计量时不把缺失补成零。", source: "区间日报" },
+  periodModelCalls: { definition: "所选区间内已记录模型调用次数。部分时段暂无计量时单独标明。", source: "区间日报" },
 };
 
 export function metricTitle(id: string, range?: { from?: string; to?: string; asOf?: string }) {

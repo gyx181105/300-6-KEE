@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Sparkline } from "./Sparkline";
 
 export function StatCard({
   label,
@@ -7,6 +8,7 @@ export function StatCard({
   icon,
   extra,
   href,
+  spark,
 }: {
   label: string;
   value: string;
@@ -14,6 +16,7 @@ export function StatCard({
   icon?: ReactNode;
   extra?: ReactNode;
   href?: string;
+  spark?: number[];
 }) {
   const inner = (
     <>
@@ -21,7 +24,10 @@ export function StatCard({
         {icon}
         <span>{label}</span>
       </div>
-      <div className="value">{value}</div>
+      <div className="ops-stat-main">
+        <div className="value">{value}</div>
+        {spark ? <Sparkline values={spark} /> : null}
+      </div>
       {hint ? <div className="ops-muted">{hint}</div> : null}
       {extra}
     </>

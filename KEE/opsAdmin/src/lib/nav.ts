@@ -16,11 +16,11 @@ export function pageTitle(pathname: string): string {
 
 const MODULE_KEYS: Record<string, string[]> = {
   "/overview": ["from", "to", "granularity"],
-  "/tenants": ["from", "to", "granularity", "q", "application", "status", "plan", "risk", "sort", "order", "page", "pageSize"],
-  "/assets": ["from", "to", "granularity", "kind", "orgId", "kbId", "page", "pageSize"],
-  "/usage": ["from", "to", "granularity", "channel", "orgId"],
-  "/resources": ["from", "to", "granularity", "orgId", "risk", "page", "pageSize"],
-  "/context": ["from", "to", "granularity", "orgId", "kbId"],
+  "/tenants": ["q", "application", "status", "plan", "risk", "sort", "order", "page", "pageSize", "focus"],
+  "/assets": ["kind", "orgId", "kbId", "page", "pageSize"],
+  "/usage": ["from", "to", "channel", "orgId"],
+  "/resources": ["orgId", "risk", "page", "pageSize"],
+  "/context": ["orgId", "kbId"],
   "/system": [],
 };
 
@@ -28,6 +28,7 @@ export function hrefFor(path: string, current: URLSearchParams, extra?: Record<s
   const allowed = MODULE_KEYS[path] ?? ["from", "to", "granularity"];
   const next = new URLSearchParams();
   for (const key of allowed) {
+    if ((key === "page" || key === "pageSize" || key === "focus") && extra?.[key] == null) continue;
     const value = extra?.[key] ?? current.get(key);
     if (value) next.set(key, value);
   }
@@ -40,8 +41,19 @@ export function hrefFor(path: string, current: URLSearchParams, extra?: Record<s
   return query ? `${path}?${query}` : path;
 }
 
+export function pageControls(pathname: string): { time: "range" | "none"; granularity: boolean; snapshot: boolean } {
+  if (pathname === "/overview") return { time: "range", granularity: true, snapshot: false };
+  if (pathname === "/usage") return { time: "range", granularity: false, snapshot: false };
+  if (pathname.startsWith("/tenants/") && !pathname.includes("/kbs/")) {
+    return { time: "none", granularity: false, snapshot: false };
+  }
+  return { time: "none", granularity: false, snapshot: true };
+}
+
 export function showsTimeFilter(pathname: string): boolean {
-  if (pathname === "/system") return false;
-  if (pathname.includes("/kbs/")) return false;
-  return true;
+  return pageControls(pathname).time === "range";
+}
+
+export function showsGranularity(pathname: string): boolean {
+  return pageControls(pathname).granularity;
 }

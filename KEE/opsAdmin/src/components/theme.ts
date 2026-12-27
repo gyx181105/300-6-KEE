@@ -12,6 +12,13 @@ export function readTheme(): ThemeName {
   return "system";
 }
 
+export function readResolvedDark(): boolean {
+  const theme = readTheme();
+  if (theme === "dark") return true;
+  if (theme === "light") return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
 export function applyTheme(theme: ThemeName) {
   const dark =
     theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);

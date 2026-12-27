@@ -241,6 +241,78 @@ a { color: inherit; text-decoration: none; }
   letter-spacing: -0.6px;
 }
 .ops-page-head p { margin: 4px 0 0; color: var(--mut); font-size: 12px; }
+.ops-page-actions { flex-wrap: wrap; justify-content: flex-end; }
+.ops-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ops-date-pop { position: relative; }
+.ops-date-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 12;
+  display: grid;
+  gap: 8px;
+  min-width: 240px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ops-date-panel label { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }
+.ops-filter-error { color: var(--red); font-size: 12px; }
+.ops-chart { height: 236px; }
+.ops-legend { margin-top: 8px; flex-wrap: wrap; }
+.ops-legend-btn, .ops-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--sub);
+  font-size: 12px;
+}
+.ops-legend-btn[aria-pressed="false"] { opacity: 0.42; text-decoration: line-through; }
+.ops-legend-btn i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--red); }
+.ops-legend-btn i.dash { border-top: 2px dashed var(--gray); }
+.ops-stat-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.ops-copy { display: inline-flex; align-items: center; gap: 2px; }
+.ops-ring {
+  width: 155px;
+  aspect-ratio: 1;
+  margin: 17px auto;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+}
+.ops-ring > div {
+  background: var(--bg);
+  border-radius: 100%;
+  width: 76%;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.ops-ring strong { font-size: 27px; letter-spacing: -1px; }
+.ops-ring.is-empty { background: var(--soft); }
+.ops-dist-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 12px; line-height: 2.05; }
+.ops-dist-row button, .ops-dist-row span.ops-row { background: none; border: 0; padding: 0; text-align: left; }
+.ops-dist-row .num { text-align: right; }
+.ops-swipe-hint { margin-bottom: 6px; }
+.ops-table-wrap { overflow: auto; }
+.ops-table th:first-child, .ops-table td:first-child { position: sticky; left: 0; background: var(--bg); }
+.ops-table th:first-child { background: var(--side); }
+.ops-refreshing { opacity: 0.72; }
+.ops-detail-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ops-kb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.ops-kb-grid dd { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.ops-kb-span { grid-column: 1 / -1; }
+.ops-rank { height: 6px; background: var(--soft); border-radius: 4px; overflow: hidden; }
+.ops-rank > span { display: block; height: 100%; background: var(--ink); }
 .ops-h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .ops-cards {
   display: grid;
@@ -253,6 +325,7 @@ a { color: inherit; text-decoration: none; }
   gap: 17px;
   margin-top: 17px;
 }
+.ops-resource-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); }
 .ops-panel {
   min-width: 0;
   padding: 21px;
@@ -296,10 +369,12 @@ a.ops-card { cursor: pointer; }
   color: var(--sub);
 }
 .ops-icon-btn:hover { background: var(--soft); color: var(--ink); }
+.ops-theme-pair { display: flex; gap: 4px; }
 .ops-theme-btn {
   border: 1px solid var(--line);
   border-radius: 50%;
 }
+.ops-theme-btn[aria-pressed="true"] { color: var(--ink); background: var(--soft); }
 .ops-btn, .ops-outline, .ops-select, .ops-input {
   height: 34px;
   border-radius: 8px;
@@ -444,11 +519,20 @@ a.ops-card { cursor: pointer; }
   .ops-wrap { padding: 18px 4% 28px; }
   .ops-panel { padding: 16px; }
   .ops-hide-sm { display: none; }
+  .ops-filter-presets { display: none; }
+}
+@media (min-width: 851px) {
+  .ops-filter-custom { min-width: 96px; }
+}
+@media (max-width: 850px) {
+  .ops-detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-kb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
   .ops-card .value { font-size: 22px; }
   .ops-page-head h1 { font-size: 22px; }
   .ops-spark { display: none; }
+  .ops-detail-summary { grid-template-columns: 100%; }
   .ops-icon-btn, .ops-btn, .ops-outline { min-height: 44px; min-width: 44px; }
   .ops-account-btn, .ops-account-menu a, .ops-account-menu button { min-height: 44px; }
 }

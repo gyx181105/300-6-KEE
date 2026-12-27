@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   Area,
   CartesianGrid,
@@ -11,14 +11,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { plotSeries, seriesHasGap } from "@/lib/chart";
 import { formatCount } from "@/lib/format";
 
 type SeriesKey = { key: string; name: string };
 
-function numeric(value: string | null | undefined) {
-  if (value == null || value === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+function shortBucket(bucket: string, withYear: boolean) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(bucket)) return bucket;
+  return withYear ? bucket.slice(0, 10) : bucket.slice(5, 10);
 }
 
 export function TrendChart({
@@ -28,28 +28,33 @@ export function TrendChart({
   data: Array<Record<string, string | null>>;
   series?: SeriesKey[];
 }) {
-  const keys = series ?? [
-    { key: "searches", name: "检索次数" },
-    { key: "modelCalls", name: "模型调用" },
-  ];
+  const keys = useMemo(
+    () =>
+      series ?? [
+        { key: "searches", name: "检索次数" },
+        { key: "modelCalls", name: "模型调用" },
+      ],
+    [series],
+  );
+  const gradientId = useId().replace(/:/g, "");
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [table, setTable] = useState(false);
-  const rows = useMemo(() => {
-    return data.map((point) => {
-      const modelCalls = point.modelCalls ?? point.model_calls ?? (point.coverage === "zero" ? "0" : null);
-      return {
-        bucket: point.bucket,
-        coverage: point.coverage,
-        searches: point.searches,
-        modelCalls,
-        searchesPlot: numeric(point.searches),
-        modelPlot: numeric(modelCalls),
-      };
-    });
-  }, [data]);
-  const hasGap = rows.some((row) => row.coverage === "none" || row.searches == null || row.modelCalls == null);
+  const [narrow, setNarrow] = useState(false);
+  const rows = useMemo(() => plotSeries(data, keys.map((item) => item.key)), [data, keys]);
+  const hasGap = seriesHasGap(rows, keys.filter((item) => !hidden[item.key]).map((item) => item.key));
   const visibleCount = keys.filter((item) => !hidden[item.key]).length;
-  const tickStep = rows.length > 14 ? Math.ceil(rows.length / 7) : 1;
+  const years = new Set(rows.map((row) => String(row.bucket).slice(0, 4)));
+  const withYear = years.size > 1;
+  const tickTarget = narrow ? 4 : 7;
+  const tickStep = rows.length > tickTarget ? Math.ceil(rows.length / tickTarget) : 1;
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 520px)");
+    const update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   if (rows.length === 0) {
     return <div className="ops-muted">当前范围无趋势数据</div>;
@@ -57,51 +62,58 @@ export function TrendChart({
 
   return (
     <div>
-      {hasGap ? <div className="ops-muted" style={{ marginBottom: 8 }}>序列含计量缺失区间，缺失点未补零。</div> : null}
-      <div style={{ height: 236 }}>
+      {hasGap ? <div className="ops-muted" style={{ marginBottom: 8 }}>部分时段暂无计量数据</div> : null}
+      <div className="ops-chart">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows}>
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--red)" stopOpacity={0.17} />
+                <stop offset="100%" stopColor="var(--red)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
             <CartesianGrid stroke="var(--line)" vertical={false} strokeDasharray="3 3" />
             <XAxis
               dataKey="bucket"
               interval={tickStep - 1}
+              tickFormatter={(value) => shortBucket(String(value), withYear)}
               tick={{ fill: "var(--mut)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              yAxisId="left"
+              domain={[0, "auto"]}
               tick={{ fill: "var(--mut)", fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               label={{ value: "次", position: "insideTopLeft", fill: "var(--mut)", fontSize: 11 }}
             />
-            {keys.some((item) => item.key === "modelCalls" || item.key === "model_calls") ? (
-              <YAxis yAxisId="right" orientation="right" tick={{ fill: "var(--mut)", fontSize: 11 }} axisLine={false} tickLine={false} />
-            ) : null}
             <Tooltip
               contentStyle={{ background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 8 }}
-              formatter={(value, name, item) => {
-                const exact = item?.payload?.[String(name) === "模型调用" ? "modelCalls" : "searches"];
-                return [formatCount(String(exact ?? value ?? "—")), name];
+              formatter={(_value, name, item) => {
+                const dataKey = String(item?.dataKey ?? "");
+                const key = dataKey === "modelPlot" ? "modelCalls" : dataKey.replace(/Plot$/, "");
+                return [formatCount(item?.payload?.[key] == null ? null : String(item.payload[key])), name];
               }}
+              labelFormatter={(label) => String(label)}
             />
-            {keys.map((item) => {
+            {keys.map((item, index) => {
               if (hidden[item.key]) return null;
-              const searches = item.key === "searches";
-              if (searches) {
+              const plotKey = item.key === "searches" ? "searchesPlot" : item.key === "modelCalls" ? "modelPlot" : `${item.key}Plot`;
+              const lastIndex = [...rows].reverse().findIndex((row) => row[plotKey] != null);
+              const showDot = rows.length === 1 || lastIndex === 0;
+              if (index === 0) {
                 return (
                   <Area
                     key={item.key}
-                    yAxisId="left"
                     type="monotone"
-                    dataKey="searchesPlot"
+                    dataKey={plotKey}
                     name={item.name}
                     stroke="var(--red)"
                     strokeWidth={2.3}
-                    fill="color-mix(in srgb, var(--red) 17%, transparent)"
+                    fill={`url(#${gradientId})`}
                     connectNulls={false}
-                    dot={rows.length === 1}
+                    dot={showDot}
                     isAnimationActive={false}
                   />
                 );
@@ -109,15 +121,14 @@ export function TrendChart({
               return (
                 <Line
                   key={item.key}
-                  yAxisId={keys.some((entry) => entry.key === "searches") ? "right" : "left"}
                   type="monotone"
-                  dataKey={item.key === "searches" ? "searchesPlot" : "modelPlot"}
+                  dataKey={plotKey}
                   name={item.name}
                   stroke="var(--gray)"
                   strokeWidth={1.8}
                   strokeDasharray="4 4"
                   connectNulls={false}
-                  dot={rows.length === 1}
+                  dot={showDot}
                   isAnimationActive={false}
                 />
               );
@@ -125,14 +136,13 @@ export function TrendChart({
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="ops-row" style={{ marginTop: 8, flexWrap: "wrap" }}>
-        {keys.map((item) => (
+      <div className="ops-row ops-legend">
+        {keys.map((item, index) => (
           <button
             key={item.key}
             type="button"
-            className="ops-muted"
+            className="ops-legend-btn"
             aria-pressed={!hidden[item.key]}
-            style={{ background: "none", border: 0, textDecoration: hidden[item.key] ? "line-through" : "none", opacity: hidden[item.key] ? 0.42 : 1 }}
             onClick={() =>
               setHidden((prev) => {
                 const next = { ...prev, [item.key]: !prev[item.key] };
@@ -140,10 +150,11 @@ export function TrendChart({
               })
             }
           >
+            <i className={index === 0 ? "solid" : "dash"} />
             {item.name}
           </button>
         ))}
-        <button type="button" className="ops-muted" style={{ background: "none", border: 0 }} onClick={() => setTable((value) => !value)}>
+        <button type="button" className="ops-muted ops-text-btn" onClick={() => setTable((value) => !value)}>
           {table ? "隐藏数据表" : "查看数据表"}
         </button>
         <span className="sr-only">当前显示 {visibleCount} 条序列</span>
@@ -153,7 +164,7 @@ export function TrendChart({
           <table className="ops-table">
             <thead>
               <tr>
-                <th>桶</th>
+                <th>统计时段</th>
                 {keys.map((item) => (
                   <th key={item.key} className="num">
                     {item.name}
@@ -167,7 +178,7 @@ export function TrendChart({
                   <td>{row.bucket}</td>
                   {keys.map((item) => (
                     <td key={item.key} className="num">
-                      {formatCount(item.key === "searches" ? row.searches : row.modelCalls)}
+                      {formatCount(row[item.key] == null ? null : String(row[item.key]))}
                     </td>
                   ))}
                 </tr>

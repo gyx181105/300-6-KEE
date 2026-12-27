@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { httpErrorMessage, withRequestId } from "@/lib/http-error";
 
 type OpsResult<T> = {
   key: string;
   data: T | null;
   meta: Record<string, unknown> | null;
   error?: string;
+  requestId?: string;
 };
 
 export function useOps<T>(path: string, enabled = true) {
@@ -16,6 +18,7 @@ export function useOps<T>(path: string, enabled = true) {
   const [tick, setTick] = useState(0);
   const key = `${path}|${search}|${tick}`;
   const [result, setResult] = useState<OpsResult<T> | null>(null);
+  const seq = useRef(0);
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
@@ -27,41 +30,56 @@ export function useOps<T>(path: string, enabled = true) {
 
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
+    const current = ++seq.current;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
     void (async () => {
       try {
-        const response = await fetch(`${path}${search ? `?${search}` : ""}`, { credentials: "include" });
-        const body = await response.json().catch(() => ({}));
-        if (cancelled) return;
+        const response = await fetch(`${path}${search ? `?${search}` : ""}`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        const body = await response.json().catch(() => null);
+        if (current !== seq.current) return;
         if (response.status === 401) {
           window.location.href = "/login?reason=expired";
           return;
         }
-        if (!response.ok) {
+        if (!response.ok || body == null) {
+          const requestId = body?.requestId as string | undefined;
           setResult({
             key,
             data: null,
             meta: null,
-            error: `${body.error?.message ?? "加载失败"}（${body.requestId ?? ""}）`,
+            requestId,
+            error: withRequestId(httpErrorMessage(response.status, body?.error?.message), requestId),
           });
         } else {
           setResult({ key, data: body.data as T, meta: body.meta ?? null });
         }
-      } catch {
-        if (!cancelled) setResult({ key, data: null, meta: null, error: "网络错误，请重试" });
+      } catch (error) {
+        if (current !== seq.current) return;
+        const aborted = error instanceof DOMException && error.name === "AbortError";
+        setResult({ key, data: null, meta: null, error: aborted ? "请求超时，请重试" : "网络中断，请重试" });
+      } finally {
+        window.clearTimeout(timer);
       }
     })();
     return () => {
-      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, [enabled, key, path, search]);
 
   const matched = result?.key === key ? result : null;
+  const previous = result && result.key !== key && result.key.startsWith(`${path}|`) ? result : null;
   return {
-    data: matched?.data ?? null,
-    meta: matched?.meta ?? null,
+    data: matched?.data ?? (matched ? null : previous?.data ?? null),
+    meta: matched?.meta ?? previous?.meta ?? null,
     error: matched?.error,
-    loading: enabled && !matched,
+    requestId: matched?.requestId,
+    loading: enabled && !matched && !previous?.data,
+    refreshing: enabled && !matched && Boolean(previous?.data),
     reload,
   };
 }
@@ -80,7 +98,7 @@ export async function downloadExport(report: string, params: URLSearchParams) {
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.error?.message ?? "导出失败");
+    throw new Error(withRequestId(httpErrorMessage(response.status, body.error?.message), body.requestId));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

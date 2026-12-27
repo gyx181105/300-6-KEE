@@ -21,6 +21,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { hrefFor, pageTitle } from "@/lib/nav";
 import { KeeLogo } from "./KeeLogo";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { applyTheme } from "./theme";
 
 const GROUPS = [
   {
@@ -86,9 +87,24 @@ function ShellInner({
   useEffect(() => {
     if (!open) return;
     const node = drawer.current;
-    const focusable = node?.querySelectorAll<HTMLElement>("a,button");
-    focusable?.[0]?.focus();
+    const focusable = () => [...(node?.querySelectorAll<HTMLElement>("a,button") ?? [])];
+    focusable()[0]?.focus();
+    document.body.style.overflow = "hidden";
     function onKey(event: KeyboardEvent) {
+      if (event.key === "Tab") {
+        const items = focusable();
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+        return;
+      }
       if (event.key !== "Escape") return;
       if (accountOpen) {
         setAccountOpen(false);
@@ -99,7 +115,10 @@ function ShellInner({
       menuBtn.current?.focus();
     }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, accountOpen]);
 
   useEffect(() => {
@@ -126,7 +145,11 @@ function ShellInner({
 
   async function logout() {
     await fetch("/api/ops/v1/session/logout", { method: "POST", credentials: "include" });
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("kee-ops-") && key !== "kee-ops-theme") sessionStorage.removeItem(key);
+    }
     router.push("/login");
+    router.refresh();
   }
 
   function openTenantTable() {
@@ -134,7 +157,9 @@ function ShellInner({
       document.getElementById("ops-tenant-q")?.focus();
       return;
     }
-    router.push(hrefFor("/tenants", params));
+    const next = new URLSearchParams(hrefFor("/tenants", params).split("?")[1] ?? "");
+    next.set("focus", "search");
+    router.push(`/tenants?${next.toString()}`);
   }
 
   const parent = pathname.startsWith("/tenants/") && pathname.includes("/kbs/")
@@ -213,6 +238,16 @@ function ShellInner({
                 <Activity size={16} strokeWidth={1.75} />
                 系统状态
               </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  applyTheme("system");
+                  setAccountOpen(false);
+                }}
+              >
+                跟随系统
+              </button>
               <button
                 type="button"
                 role="menuitem"

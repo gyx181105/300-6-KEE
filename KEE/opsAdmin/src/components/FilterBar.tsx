@@ -1,40 +1,61 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { defaultRange, dayCount, isRangeTooLong } from "@/lib/dates";
-import { showsTimeFilter } from "@/lib/nav";
+import { useEffect, useRef, useState } from "react";
+import { addDays, defaultRange, dayCount, isRangeTooLong, todayIncomplete } from "@/lib/dates";
+import { pageControls } from "@/lib/nav";
 
 const PRESETS = [
-  { id: "today", label: "今日" },
-  { id: "yesterday", label: "昨日" },
-  { id: "7", label: "7 日" },
-  { id: "30", label: "30 日" },
-  { id: "90", label: "90 日" },
+  { id: "7", label: "近 7 天" },
+  { id: "30", label: "近 30 天" },
+  { id: "90", label: "近 90 天" },
 ] as const;
 
-function shift(days: number) {
+function rangeFor(days: number) {
   const today = defaultRange().to;
-  const date = new Date(`${today}T00:00:00+08:00`);
-  date.setTime(date.getTime() + days * 86400000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(date);
+  return { from: addDays(today, 1 - days), to: today };
 }
 
-export function FilterBar() {
+export function FilterBar({
+  time,
+  granularity,
+}: {
+  time?: "range" | "day" | "none";
+  granularity?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const controls = pageControls(pathname);
+  const mode = time ?? controls.time;
+  const showGranularity = granularity ?? controls.granularity;
   const fallback = defaultRange();
   const from = params.get("from") ?? fallback.from;
   const to = params.get("to") ?? fallback.to;
-  const granularity = params.get("granularity") ?? "day";
+  const currentGranularity = params.get("granularity") ?? "day";
   const urlKey = `${from}|${to}`;
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ key: urlKey, from, to, error: "" });
-  if (draft.key !== urlKey) {
-    setDraft({ key: urlKey, from, to, error: "" });
-  }
+  const panel = useRef<HTMLDivElement>(null);
+  if (draft.key !== urlKey) setDraft({ key: urlKey, from, to, error: "" });
 
-  if (!showsTimeFilter(pathname)) return null;
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    function onPointer(event: PointerEvent) {
+      if (panel.current && !panel.current.contains(event.target as Node)) setOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+
+  if (mode === "none") return null;
 
   function validate(nextFrom: string, nextTo: string) {
     if (!nextFrom || !nextTo) return "请填写开始和结束日期";
@@ -43,32 +64,33 @@ export function FilterBar() {
     return "";
   }
 
-  function apply(next: Record<string, string>, allowInvalidDraft = false) {
+  function apply(next: Record<string, string>) {
     const nextFrom = next.from ?? draft.from;
     const nextTo = next.to ?? draft.to;
     const message = validate(nextFrom, nextTo);
     if (message) {
       setDraft({ key: urlKey, from: nextFrom, to: nextTo, error: message });
-      if (!allowInvalidDraft) return;
       return;
     }
     const search = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries({ ...next, from: nextFrom, to: nextTo })) search.set(key, value);
+    if (mode === "day") search.set("granularity", "day");
     search.set("page", "1");
     router.push(`${pathname}?${search.toString()}`);
+    setOpen(false);
   }
 
+  const today = defaultRange().to;
+  const presetActive = PRESETS.find((preset) => {
+    const range = rangeFor(Number(preset.id));
+    return from === range.from && to === range.to;
+  });
+
   return (
-    <div className="ops-row" style={{ flexWrap: "wrap" }}>
-      <div className="ops-seg">
+    <div className="ops-filter">
+      <div className="ops-seg ops-filter-presets">
         {PRESETS.map((preset) => {
-          const today = defaultRange().to;
-          const range =
-            preset.id === "today"
-              ? { from: today, to: today }
-              : preset.id === "yesterday"
-                ? { from: shift(-1), to: shift(-1) }
-                : { from: shift(1 - Number(preset.id)), to: today };
+          const range = rangeFor(Number(preset.id));
           const active = from === range.from && to === range.to;
           return (
             <button key={preset.id} type="button" aria-pressed={active} onClick={() => apply(range)}>
@@ -77,31 +99,72 @@ export function FilterBar() {
           );
         })}
       </div>
-      <input
-        type="date"
-        value={draft.from}
-        aria-label="开始日期"
-        className="ops-input"
-        onChange={(event) => apply({ from: event.target.value, to: draft.to })}
-      />
-      <input
-        type="date"
-        value={draft.to}
-        aria-label="结束日期"
-        className="ops-input"
-        onChange={(event) => apply({ from: draft.from, to: event.target.value })}
-      />
-      <select
-        value={granularity}
-        aria-label="趋势粒度"
-        className="ops-select"
-        onChange={(event) => apply({ granularity: event.target.value })}
-      >
-        <option value="day">按日</option>
-        <option value="week">按周</option>
-        <option value="month">按月</option>
-      </select>
-      {draft.error ? <span style={{ color: "var(--red)", fontSize: 12 }}>{draft.error}</span> : null}
+      <div className="ops-date-pop" ref={panel}>
+        <button type="button" className="ops-outline ops-filter-custom" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          {presetActive ? "自定义日期" : `${from} 至 ${to}`}
+        </button>
+        {open ? (
+          <div className="ops-date-panel" role="dialog" aria-label="选择日期区间">
+            <div className="ops-row" style={{ flexWrap: "wrap" }}>
+              <button type="button" className="ops-outline" onClick={() => apply({ from: today, to: today })}>
+                今日
+              </button>
+              <button type="button" className="ops-outline" onClick={() => apply({ from: addDays(today, -1), to: addDays(today, -1) })}>
+                昨日
+              </button>
+            </div>
+            <label>
+              开始
+              <input
+                type="date"
+                value={draft.from}
+                aria-label="开始日期"
+                className="ops-input"
+                onChange={(event) => setDraft({ ...draft, from: event.target.value, error: "" })}
+              />
+            </label>
+            <label>
+              结束
+              <input
+                type="date"
+                value={draft.to}
+                aria-label="结束日期"
+                className="ops-input"
+                onChange={(event) => setDraft({ ...draft, to: event.target.value, error: "" })}
+              />
+            </label>
+            {draft.error ? <div className="ops-filter-error">{draft.error}</div> : null}
+            <div className="ops-row">
+              <button type="button" className="ops-btn" onClick={() => apply({ from: draft.from, to: draft.to })}>
+                应用
+              </button>
+              <button
+                type="button"
+                className="ops-outline"
+                onClick={() => {
+                  setDraft({ key: urlKey, from, to, error: "" });
+                  setOpen(false);
+                }}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {showGranularity ? (
+        <select
+          value={currentGranularity}
+          aria-label="趋势粒度"
+          className="ops-select"
+          onChange={(event) => apply({ granularity: event.target.value, from, to })}
+        >
+          <option value="day">按日</option>
+          <option value="week">按周</option>
+          <option value="month">按月</option>
+        </select>
+      ) : null}
+      {todayIncomplete(to) ? <span className="ops-muted">今日数据尚未完整</span> : null}
     </div>
   );
 }

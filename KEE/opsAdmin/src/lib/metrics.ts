@@ -80,6 +80,16 @@ export function contextCoverage(input: {
   return { coverage: input.ready / input.eligible, label: null };
 }
 
+export function chunkCheck(
+  library: string | null | undefined,
+  active: string | null | undefined,
+  mismatch: boolean | null | undefined,
+): string {
+  if (library == null || library === "" || active == null || active === "") return "未知";
+  if (mismatch || library !== active) return "切片差异";
+  return "一致";
+}
+
 export function asCount(value: unknown): string {
   if (value === null || value === undefined) return "0";
   return String(value);

@@ -21,13 +21,13 @@ export function Pager({ total }: { total: string }) {
     <div className="ops-pair ops-muted" style={{ marginTop: 12 }}>
       <span>共 {total} 条</span>
       <div className="ops-row">
-        <button className="ops-outline" type="button" disabled={page <= 1} onClick={() => go(page - 1)}>
+        <button className="ops-outline" type="button" disabled={page <= 1} onClick={() => go(page - 1)} style={{ whiteSpace: "nowrap" }}>
           上一页
         </button>
         <span className="u-num">
           {page} / {pages}
         </span>
-        <button className="ops-outline" type="button" disabled={page >= pages} onClick={() => go(page + 1)}>
+        <button className="ops-outline" type="button" disabled={page >= pages} onClick={() => go(page + 1)} style={{ whiteSpace: "nowrap" }}>
           下一页
         </button>
         <div className="ops-seg">
