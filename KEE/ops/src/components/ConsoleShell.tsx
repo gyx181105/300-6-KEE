@@ -2,82 +2,278 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect } from "react";
-import { FilterBar } from "./FilterBar";
-import { applyTheme } from "./theme";
+import {
+  Activity,
+  Bell,
+  Building2,
+  ChartNoAxesCombined,
+  ChevronsUpDown,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
+  Settings2,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { hrefFor, pageTitle } from "@/lib/nav";
+import { KeeLogo } from "./KeeLogo";
+import { ThemeSwitch } from "./ThemeSwitch";
 
-const NAV = [
-  ["总览", "/overview"],
-  ["租户", "/tenants"],
-  ["知识资产", "/assets"],
-  ["使用分析", "/usage"],
-  ["套餐配额", "/resources"],
-  ["增强检索", "/context"],
-  ["系统", "/system"],
+const GROUPS = [
+  {
+    title: "运营中心",
+    items: [
+      { href: "/overview", label: "运营概览", icon: LayoutDashboard },
+      { href: "/tenants", label: "租户管理", icon: Building2 },
+    ],
+  },
+  {
+    title: "数据分析",
+    items: [
+      { href: "/assets", label: "知识资产", icon: Layers },
+      { href: "/usage", label: "使用分析", icon: ChartNoAxesCombined },
+      { href: "/context", label: "增强检索", icon: Sparkles },
+    ],
+  },
+  {
+    title: "平台管理",
+    items: [
+      { href: "/resources", label: "套餐与配额", icon: Settings2 },
+      { href: "/system", label: "系统状态", icon: Settings2 },
+    ],
+  },
 ] as const;
+
+function current(pathname: string, href: string) {
+  if (href === "/tenants") return pathname.startsWith("/tenants");
+  return pathname === href;
+}
 
 function ShellInner({
   displayName,
+  email,
   children,
 }: {
   displayName: string;
+  email: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const query = params.toString();
+  const [open, setOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+  const accountBtn = useRef<HTMLButtonElement>(null);
+  const accountMenu = useRef<HTMLDivElement>(null);
+  const title = pageTitle(pathname);
+  const initial = displayName.slice(0, 1) || "运";
+  const role = "超级管理员";
 
   useEffect(() => {
-    const stored = (localStorage.getItem("kee-ops-theme") as "light" | "dark" | "system") || "system";
-    applyTheme(stored);
-    const select = document.getElementById("kee-ops-theme") as HTMLSelectElement | null;
-    if (select) select.value = stored;
-  }, []);
+    const key = `kee-ops-scroll:${pathname}?${params.toString()}`;
+    const saved = sessionStorage.getItem(key);
+    if (saved) window.scrollTo(0, Number(saved));
+    return () => {
+      sessionStorage.setItem(key, String(window.scrollY));
+    };
+  }, [pathname, params]);
+
+  useEffect(() => {
+    if (!open) return;
+    const node = drawer.current;
+    const focusable = node?.querySelectorAll<HTMLElement>("a,button");
+    focusable?.[0]?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (accountOpen) {
+        setAccountOpen(false);
+        accountBtn.current?.focus();
+        return;
+      }
+      setOpen(false);
+      menuBtn.current?.focus();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, accountOpen]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    accountMenu.current?.querySelector<HTMLElement>("a,button")?.focus();
+    function onPointer(event: PointerEvent) {
+      const target = event.target as Node;
+      if (accountBtn.current?.contains(target) || accountMenu.current?.contains(target)) return;
+      setAccountOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !open) {
+        setAccountOpen(false);
+        accountBtn.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen, open]);
 
   async function logout() {
     await fetch("/api/ops/v1/session/logout", { method: "POST", credentials: "include" });
     router.push("/login");
   }
 
+  function openTenantTable() {
+    if (pathname === "/tenants") {
+      document.getElementById("ops-tenant-q")?.focus();
+      return;
+    }
+    router.push(hrefFor("/tenants", params));
+  }
+
+  const parent = pathname.startsWith("/tenants/") && pathname.includes("/kbs/")
+    ? `/tenants/${pathname.split("/")[2]}?${params.toString()}`
+    : pathname.startsWith("/tenants/")
+      ? hrefFor("/tenants", params)
+      : null;
+
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[220px_1fr]">
-      <aside className="border-r border-[var(--line)] bg-[var(--surface)] p-4">
-        <div className="mb-6 text-base font-medium">KEE 运营中心</div>
-        <nav className="flex flex-col gap-1 text-sm">
-          {NAV.map(([label, href]) => (
-            <Link
-              key={href}
-              href={query ? `${href}?${query}` : href}
-              className={`rounded-md px-2 py-1.5 ${pathname.startsWith(href) ? "bg-[var(--surface-2)]" : ""}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="mt-8 space-y-2 text-sm text-[var(--ink-2)]">
-          <div>{displayName}</div>
-          <select
-            id="kee-ops-theme"
-            defaultValue="system"
-            aria-label="主题"
-            className="w-full rounded-md border border-[var(--line)] bg-transparent px-2 py-1"
-            onChange={(event) => {
-              applyTheme(event.target.value as "light" | "dark" | "system");
+    <div className={`ops-app${open ? " open" : ""}`}>
+      <div
+        className="ops-shade"
+        onClick={() => {
+          setOpen(false);
+          menuBtn.current?.focus();
+        }}
+      />
+      <aside className="ops-sidebar" ref={drawer} aria-label="主导航">
+        <div className="ops-logo">
+          <KeeLogo />
+          <button
+            type="button"
+            className="ops-icon-btn ops-drawer-close"
+            aria-label="关闭菜单"
+            onClick={() => {
+              setOpen(false);
+              menuBtn.current?.focus();
             }}
           >
-            <option value="system">跟随系统</option>
-            <option value="light">浅色</option>
-            <option value="dark">深色</option>
-          </select>
-          <button className="text-left" onClick={logout}>
-            退出
+            <X size={16} strokeWidth={1.75} />
+          </button>
+        </div>
+        <nav className="ops-nav">
+          {GROUPS.map((group) => (
+            <div key={group.title}>
+              <small>{group.title}</small>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const on = current(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={hrefFor(item.href, params)}
+                    aria-current={on ? "page" : undefined}
+                    onClick={() => {
+                      setOpen(false);
+                      setAccountOpen(false);
+                    }}
+                  >
+                    <Icon size={17} strokeWidth={1.75} />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="ops-side-foot">
+          {accountOpen ? (
+            <div className="ops-account-menu" ref={accountMenu} role="menu" aria-label="账户菜单">
+              <div className="ops-account-head">
+                <div className="ops-avatar">{initial}</div>
+                <div className="ops-side-who">
+                  <div>{displayName}</div>
+                  <div className="ops-muted">{email || role}</div>
+                </div>
+              </div>
+              <Link
+                href={hrefFor("/system", params)}
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  setOpen(false);
+                }}
+              >
+                <Activity size={16} strokeWidth={1.75} />
+                系统状态
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  void logout();
+                }}
+              >
+                <LogOut size={16} strokeWidth={1.75} />
+                退出
+              </button>
+            </div>
+          ) : null}
+          <button
+            ref={accountBtn}
+            type="button"
+            className="ops-account-btn"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            onClick={() => setAccountOpen((value) => !value)}
+          >
+            <div className="ops-avatar">{initial}</div>
+            <div className="ops-side-who">
+              <div>{displayName}</div>
+              <div className="ops-muted">{role}</div>
+            </div>
+            <ChevronsUpDown size={14} strokeWidth={1.75} />
           </button>
         </div>
       </aside>
-      <div>
-        <FilterBar />
-        <main className="p-6">{children}</main>
+      <div className="ops-main">
+        <header className="ops-header">
+          <button
+            ref={menuBtn}
+            type="button"
+            className="ops-icon-btn ops-menu-btn"
+            aria-label={open ? "关闭菜单" : "菜单"}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? <X size={16} strokeWidth={1.75} /> : <Menu size={16} strokeWidth={1.75} />}
+          </button>
+          <span className="ops-hide-sm ops-muted">运营管理中心</span>
+          <span className="ops-hide-sm" style={{ color: "var(--gray)" }}>
+            /
+          </span>
+          {parent ? (
+            <Link href={parent} className="ops-muted">
+              返回
+            </Link>
+          ) : null}
+          <span>{title}</span>
+          <span className="ops-sp" />
+          <button type="button" className="ops-icon-btn" aria-label="搜索租户" onClick={openTenantTable}>
+            <Search size={16} strokeWidth={1.75} />
+          </button>
+          <Link href={hrefFor("/resources", params)} className="ops-icon-btn" aria-label="配额提醒">
+            <Bell size={16} strokeWidth={1.75} />
+          </Link>
+          <ThemeSwitch />
+        </header>
+        <main className="ops-wrap">{children}</main>
       </div>
     </div>
   );
@@ -85,14 +281,18 @@ function ShellInner({
 
 export function ConsoleShell({
   displayName,
+  email,
   children,
 }: {
   displayName: string;
+  email: string;
   children: React.ReactNode;
 }) {
   return (
     <Suspense fallback={<div className="p-6">加载中</div>}>
-      <ShellInner displayName={displayName}>{children}</ShellInner>
+      <ShellInner displayName={displayName} email={email}>
+        {children}
+      </ShellInner>
     </Suspense>
   );
 }

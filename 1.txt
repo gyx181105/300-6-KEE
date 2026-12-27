@@ -1,0 +1,115 @@
+# 肝病知识条目（世界时间口径：约 2010）
+# 用途：知识库时态/出处演示；非现行诊疗建议。
+# 元数据约定：valid_as_of ≈ 2010；authority_level = guideline_era；evidence_grade 见各条。
+
+---
+
+## K-2010-HEP-001
+标题：慢性乙型肝炎抗病毒治疗指征（2010 年前后常见表述）
+valid_as_of: 2010-01-01
+source_kind: era_guideline_summary
+evidence_grade: B
+authority_level: specialty_consensus
+
+陈述：
+对 HBeAg 阳性的慢性乙型肝炎，若 ALT 持续升高且 HBV DNA 高水平，通常考虑启动核苷（酸）类似物或干扰素类抗病毒治疗。治疗目标强调持续抑制病毒复制、减轻肝组织炎症与纤维化进展。
+
+实体提示：Disease=慢性乙型肝炎；Drug=恩替卡韦/拉米夫定/干扰素；Observation=ALT、HBV DNA、HBeAg
+
+---
+
+## K-2010-HEP-002
+标题：丙型肝炎标准治疗方案（2010 年仍以干扰素联合利巴韦林为主）
+valid_as_of: 2010-06-01
+source_kind: era_guideline_summary
+evidence_grade: A
+authority_level: specialty_consensus
+
+陈述：
+至 2010 年前后，慢性丙型肝炎的标准治疗仍以聚乙二醇干扰素（Peg-IFN）联合利巴韦林（RBV）为核心。不同基因型疗程与预期持续病毒学应答（SVR）率不同；直接抗病毒药物（DAA）尚未成为常规一线方案。
+
+实体提示：Disease=慢性丙型肝炎；Drug=聚乙二醇干扰素、利巴韦林；Observation=HCV RNA、基因型、SVR
+
+---
+
+## K-2010-HEP-003
+标题：肝硬化门脉高压曲张静脉出血一级预防
+valid_as_of: 2010-01-01
+source_kind: era_guideline_summary
+evidence_grade: A
+authority_level: specialty_consensus
+
+陈述：
+对已证实存在中大型食管静脉曲张、尚无出血史的肝硬化患者，2010 年前后推荐使用非选择性 β 受体阻滞剂（如普萘洛尔）或内镜下套扎，作为一级预防以降低首次出血风险。
+
+实体提示：Disease=肝硬化、食管静脉曲张；Procedure=内镜下静脉曲张套扎；Drug=普萘洛尔；Finding=门脉高压
+
+---
+
+## K-2010-HEP-004
+标题：肝细胞癌筛查对象与间隔（2010 年常见做法）
+valid_as_of: 2010-01-01
+source_kind: era_guideline_summary
+evidence_grade: B
+authority_level: specialty_consensus
+
+陈述：
+对乙肝/丙肝相关肝硬化等高危人群，2010 年前后普遍建议每 6 个月进行甲胎蛋白（AFP）检测联合肝脏超声筛查肝细胞癌。增强 CT/MRI 用于可疑病灶进一步定性，而非替代常规筛查。
+
+实体提示：Disease=肝细胞癌、肝硬化；Observation=AFP；Procedure=肝脏超声、增强CT、增强MRI
+
+---
+
+## K-2010-HEP-005
+标题：酒精性肝病戒酒与营养支持原则
+valid_as_of: 2010-01-01
+source_kind: era_textbook_summary
+evidence_grade: B
+authority_level: textbook
+
+陈述：
+酒精性肝病管理的首要措施是彻底戒酒。伴营养不良者需保证足够能量与蛋白质摄入；重症酒精性肝炎在严格评估感染与禁忌后，可考虑短期糖皮质激素等药物干预（当时实践因中心而异）。
+
+实体提示：Disease=酒精性肝病、酒精性肝炎；Procedure=营养支持；Drug=糖皮质激素
+
+---
+
+## K-2010-HEP-006
+标题：自身免疫性肝炎一线免疫抑制（2010 年）
+valid_as_of: 2010-01-01
+source_kind: era_guideline_summary
+evidence_grade: A
+authority_level: specialty_consensus
+
+陈述：
+自身免疫性肝炎（AIH）在 2010 年前后的一线治疗通常为泼尼松（龙）联合硫唑嘌呤，以诱导并维持生化缓解；停药需谨慎，复发常见。重叠综合征与鉴别诊断依赖自身抗体谱与肝组织学。
+
+实体提示：Disease=自身免疫性肝炎；Drug=泼尼松、硫唑嘌呤；Observation=ANA、SMA、IgG；Procedure=肝穿刺活检
+
+---
+
+## K-2010-HEP-007
+标题：非酒精性脂肪性肝病（NAFLD）管理重点（2010 年用语）
+valid_as_of: 2010-01-01
+source_kind: era_guideline_summary
+evidence_grade: B
+authority_level: specialty_consensus
+
+陈述：
+2010 年前后，对伴代谢综合征的非酒精性脂肪性肝病，强调减重、控制血糖与血脂、增加运动作为基础治疗。尚无广泛获批的特异性抗脂肪肝靶向药作为常规一线；肝活检用于鉴别单纯脂肪变与脂肪性肝炎（NASH）及纤维化分期。
+
+实体提示：Disease=NAFLD、NASH；Finding=代谢综合征、肝脂肪变；Procedure=肝穿刺活检；Observation=肝酶、胰岛素抵抗相关指标
+
+---
+
+## K-2010-HEP-008
+标题：急性肝衰竭转诊与人工肝/移植时机意识（2010 年）
+valid_as_of: 2010-01-01
+source_kind: era_textbook_summary
+evidence_grade: B
+authority_level: specialty_consensus
+
+陈述：
+出现凝血障碍伴肝性脑病的急性肝衰竭患者，应尽早转入具备肝移植条件的中心。人工肝支持在 2010 年前后多作为桥梁治疗讨论，最终救命手段仍是符合指征时的原位肝移植。
+
+实体提示：Disease=急性肝衰竭、肝性脑病；Procedure=人工肝支持、原位肝移植；Observation=INR、凝血酶原时间、胆红素

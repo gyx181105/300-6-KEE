@@ -10,7 +10,7 @@ type OpsResult<T> = {
   error?: string;
 };
 
-export function useOps<T>(path: string) {
+export function useOps<T>(path: string, enabled = true) {
   const params = useSearchParams();
   const search = params.toString();
   const [tick, setTick] = useState(0);
@@ -26,33 +26,42 @@ export function useOps<T>(path: string) {
   }, [reload]);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     void (async () => {
-      const response = await fetch(`${path}${search ? `?${search}` : ""}`, { credentials: "include" });
-      const body = await response.json().catch(() => ({}));
-      if (cancelled) return;
-      if (!response.ok) {
-        setResult({
-          key,
-          data: null,
-          meta: null,
-          error: `${body.error?.message ?? "加载失败"}（${body.requestId ?? ""}）`,
-        });
-      } else {
-        setResult({ key, data: body.data as T, meta: body.meta ?? null });
+      try {
+        const response = await fetch(`${path}${search ? `?${search}` : ""}`, { credentials: "include" });
+        const body = await response.json().catch(() => ({}));
+        if (cancelled) return;
+        if (response.status === 401) {
+          window.location.href = "/login?reason=expired";
+          return;
+        }
+        if (!response.ok) {
+          setResult({
+            key,
+            data: null,
+            meta: null,
+            error: `${body.error?.message ?? "加载失败"}（${body.requestId ?? ""}）`,
+          });
+        } else {
+          setResult({ key, data: body.data as T, meta: body.meta ?? null });
+        }
+      } catch {
+        if (!cancelled) setResult({ key, data: null, meta: null, error: "网络错误，请重试" });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [key, path, search]);
+  }, [enabled, key, path, search]);
 
   const matched = result?.key === key ? result : null;
   return {
     data: matched?.data ?? null,
     meta: matched?.meta ?? null,
     error: matched?.error,
-    loading: !matched,
+    loading: enabled && !matched,
     reload,
   };
 }
@@ -65,6 +74,10 @@ export async function downloadExport(report: string, params: URLSearchParams) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ report, filters }),
   });
+  if (response.status === 401) {
+    window.location.href = "/login?reason=expired";
+    throw new Error("会话已过期");
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error?.message ?? "导出失败");

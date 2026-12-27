@@ -1,7 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { defaultRange } from "@/lib/dates";
+import { useState } from "react";
+import { defaultRange, dayCount, isRangeTooLong } from "@/lib/dates";
+import { showsTimeFilter } from "@/lib/nav";
 
 const PRESETS = [
   { id: "today", label: "今日" },
@@ -26,57 +28,80 @@ export function FilterBar() {
   const from = params.get("from") ?? fallback.from;
   const to = params.get("to") ?? fallback.to;
   const granularity = params.get("granularity") ?? "day";
+  const urlKey = `${from}|${to}`;
+  const [draft, setDraft] = useState({ key: urlKey, from, to, error: "" });
+  if (draft.key !== urlKey) {
+    setDraft({ key: urlKey, from, to, error: "" });
+  }
 
-  function update(next: Record<string, string>) {
+  if (!showsTimeFilter(pathname)) return null;
+
+  function validate(nextFrom: string, nextTo: string) {
+    if (!nextFrom || !nextTo) return "请填写开始和结束日期";
+    if (nextFrom > nextTo) return "开始日期不能晚于结束日期";
+    if (isRangeTooLong(nextFrom, nextTo)) return `区间为 ${dayCount(nextFrom, nextTo)} 天，最多 366 天`;
+    return "";
+  }
+
+  function apply(next: Record<string, string>, allowInvalidDraft = false) {
+    const nextFrom = next.from ?? draft.from;
+    const nextTo = next.to ?? draft.to;
+    const message = validate(nextFrom, nextTo);
+    if (message) {
+      setDraft({ key: urlKey, from: nextFrom, to: nextTo, error: message });
+      if (!allowInvalidDraft) return;
+      return;
+    }
     const search = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(next)) search.set(key, value);
+    for (const [key, value] of Object.entries({ ...next, from: nextFrom, to: nextTo })) search.set(key, value);
     search.set("page", "1");
     router.push(`${pathname}?${search.toString()}`);
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-6 py-3 text-sm">
-      {PRESETS.map((preset) => (
-        <button
-          key={preset.id}
-          className="rounded-md border border-[var(--line)] px-2 py-1"
-          onClick={() => {
-            const today = defaultRange().to;
-            if (preset.id === "today") update({ from: today, to: today });
-            else if (preset.id === "yesterday") update({ from: shift(-1), to: shift(-1) });
-            else update({ from: shift(1 - Number(preset.id)), to: today });
-          }}
-        >
-          {preset.label}
-        </button>
-      ))}
+    <div className="ops-row" style={{ flexWrap: "wrap" }}>
+      <div className="ops-seg">
+        {PRESETS.map((preset) => {
+          const today = defaultRange().to;
+          const range =
+            preset.id === "today"
+              ? { from: today, to: today }
+              : preset.id === "yesterday"
+                ? { from: shift(-1), to: shift(-1) }
+                : { from: shift(1 - Number(preset.id)), to: today };
+          const active = from === range.from && to === range.to;
+          return (
+            <button key={preset.id} type="button" aria-pressed={active} onClick={() => apply(range)}>
+              {preset.label}
+            </button>
+          );
+        })}
+      </div>
       <input
         type="date"
-        value={from}
+        value={draft.from}
         aria-label="开始日期"
-        className="rounded-md border border-[var(--line)] bg-transparent px-2 py-1"
-        onChange={(event) => update({ from: event.target.value, to })}
+        className="ops-input"
+        onChange={(event) => apply({ from: event.target.value, to: draft.to })}
       />
       <input
         type="date"
-        value={to}
+        value={draft.to}
         aria-label="结束日期"
-        className="rounded-md border border-[var(--line)] bg-transparent px-2 py-1"
-        onChange={(event) => update({ from, to: event.target.value })}
+        className="ops-input"
+        onChange={(event) => apply({ from: draft.from, to: event.target.value })}
       />
       <select
         value={granularity}
         aria-label="趋势粒度"
-        className="rounded-md border border-[var(--line)] bg-transparent px-2 py-1"
-        onChange={(event) => update({ granularity: event.target.value })}
+        className="ops-select"
+        onChange={(event) => apply({ granularity: event.target.value })}
       >
         <option value="day">按日</option>
         <option value="week">按周</option>
         <option value="month">按月</option>
       </select>
-      <button className="rounded-md border border-[var(--line)] px-2 py-1" onClick={() => window.dispatchEvent(new Event("kee-ops-reload"))}>
-        刷新
-      </button>
+      {draft.error ? <span style={{ color: "var(--red)", fontSize: 12 }}>{draft.error}</span> : null}
     </div>
   );
 }

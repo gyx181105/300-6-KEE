@@ -2,20 +2,22 @@ export function LoadState({
   error,
   requestId,
   empty,
+  emptyHint,
   onRetry,
 }: {
   error?: string;
   requestId?: string;
   empty?: boolean;
+  emptyHint?: string;
   onRetry?: () => void;
 }) {
   if (error) {
     return (
-      <div className="rounded-xl border border-[var(--line)] p-4 text-sm">
+      <div className="ops-error">
         <div>{error}</div>
-        {requestId ? <div className="mt-1 text-[var(--ink-2)]">requestId: {requestId}</div> : null}
+        {requestId ? <div className="ops-muted">requestId: {requestId}</div> : null}
         {onRetry ? (
-          <button className="mt-3 rounded-md border border-[var(--line)] px-2 py-1" onClick={onRetry}>
+          <button className="ops-outline" style={{ marginTop: 12 }} onClick={onRetry} type="button">
             重试
           </button>
         ) : null}
@@ -23,7 +25,7 @@ export function LoadState({
     );
   }
   if (empty) {
-    return <div className="text-sm text-[var(--ink-2)]">没有匹配结果。可清除筛选后重试。</div>;
+    return <div className="ops-empty ops-muted">{emptyHint ?? "没有匹配结果。可清除筛选后重试。"}</div>;
   }
-  return <div className="h-24 animate-pulse rounded-xl bg-[var(--surface-2)]" />;
+  return <div className="ops-skel" style={{ height: 96 }} aria-busy="true" aria-label="加载中" />;
 }

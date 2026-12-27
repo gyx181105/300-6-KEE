@@ -5,6 +5,8 @@ export const METRIC_HELP: Record<string, { definition: string; source: string }>
   monthSearches: { definition: "本月上海自然月的准入检索次数。", source: "kee_ops.v_daily" },
   sourceTokens: { definition: "就绪且未删除文档的 cl100k_base 原文 Token；未测单独计数。", source: "kee_ops.v_kb_assets" },
   billedStorage: { definition: "resource_space 计费字节，含回收站，不是物理磁盘占用。", source: "kee_ops.mv_space" },
+  periodSearches: { definition: "所选区间内准入检索次数汇总。序列不完整时不把缺失桶补零。", source: "kee_ops.v_daily" },
+  periodModelCalls: { definition: "所选区间内已记录模型调用次数。缺桶或未知时标记数据不完整。", source: "kee_ops.v_daily" },
 };
 
 export function metricTitle(id: string, range?: { from?: string; to?: string; asOf?: string }) {

@@ -1,10 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CopyId } from "@/components/CopyId";
+import { ExportButton } from "@/components/ExportButton";
 import { LoadState } from "@/components/LoadState";
-import { downloadExport, useOps } from "@/components/useOps";
-import { formatRatio } from "@/lib/format";
+import { PageHeader } from "@/components/PageHeader";
+import { useOps } from "@/components/useOps";
+import { dash, formatCount, formatRatio } from "@/lib/format";
 
 function UsageInner() {
   const router = useRouter();
@@ -17,118 +21,183 @@ function UsageInner() {
   const ranks = (data.ranks as Array<Record<string, string>> | undefined) ?? [];
   const labels = (data.labels as Array<Record<string, string>> | undefined) ?? [];
   const searchRoute = data.searchRoute as { samples?: string; p50?: string | null; p95?: string | null } | undefined;
+  const samples = String(data.samples ?? "0");
+
+  function switchChannel(item: string) {
+    const next = new URLSearchParams();
+    for (const key of ["from", "to", "granularity", "orgId"]) {
+      const value = params.get(key);
+      if (value) next.set(key, value);
+    }
+    next.set("channel", item);
+    router.push(`/usage?${next.toString()}`);
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between">
-        <h1 className="text-xl font-medium">使用分析</h1>
-        <button className="rounded-md border border-[var(--line)] px-2 py-1 text-sm" onClick={() => downloadExport("usage", params)}>
-          导出 CSV
-        </button>
-      </div>
-      <div className="flex gap-2 text-sm">
-        {["api", "search", "model"].map((item) => (
-          <button
-            key={item}
-            className={`rounded-md border px-2 py-1 ${channel === item ? "bg-[var(--surface-2)]" : ""}`}
-            onClick={() => {
-              const next = new URLSearchParams(params.toString());
-              next.set("channel", item);
-              router.push(`/usage?${next.toString()}`);
-            }}
-          >
-            {item === "api" ? "API" : item === "search" ? "检索" : "模型"}
+    <div>
+      <PageHeader title="使用分析" actions={<ExportButton report="usage" params={params} label="导出用量" />} />
+      <div className="ops-seg" style={{ marginBottom: 16, width: "fit-content" }}>
+        {[
+          ["api", "API"],
+          ["search", "检索"],
+          ["model", "模型"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={channel === id} onClick={() => switchChannel(id)}>
+            {label}
           </button>
         ))}
       </div>
       {channel === "api" ? (
-        <div className="space-y-2 text-sm">
-          <div>
-            请求量 {String(data.calls)} · 失败 {String(data.failed)} · 错误率 {formatRatio(data.errorRate as number | null)}
+        <>
+          <div className="ops-cards">
+            <div className="ops-card">
+              <div className="label">请求数</div>
+              <div className="value">{formatCount(String(data.calls ?? "0"))}</div>
+            </div>
+            <div className="ops-card">
+              <div className="label">失败数</div>
+              <div className="value">{formatCount(String(data.failed ?? "0"))}</div>
+            </div>
+            <div className="ops-card">
+              <div className="label">错误率</div>
+              <div className="value">{formatRatio(data.errorRate as number | null)}</div>
+            </div>
+            <div className="ops-card">
+              <div className="label">P50 / P95</div>
+              <div className="value" style={{ fontSize: 22 }}>
+                {samples === "0" ? "—" : `${dash(data.p50 as string)} / ${dash(data.p95 as string)}`} ms
+              </div>
+              <div className="ops-muted">样本 {formatCount(samples)}</div>
+            </div>
           </div>
-          <div>
-            P50 {String(data.p50 ?? "—")} ms · P95 {String(data.p95 ?? "—")} ms · 样本 {String(data.samples)}
-          </div>
-          <div>
-            搜索路由 P50 {String(searchRoute?.p50 ?? "—")} ms · P95 {String(searchRoute?.p95 ?? "—")} ms · 样本{" "}
-            {String(searchRoute?.samples ?? "0")}
-          </div>
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr>
-                <th className="px-3 py-2 text-left">路由</th>
-                <th className="px-3 py-2 text-left">请求</th>
-                <th className="px-3 py-2 text-left">失败</th>
-              </tr>
-            </thead>
-            <tbody>
-              {routes.map((row) => (
-                <tr key={row.label} className="border-t border-[var(--line)]">
-                  <td className="px-3 py-2">{row.label}</td>
-                  <td className="u-num px-3 py-2">{row.calls}</td>
-                  <td className="u-num px-3 py-2">{row.failed}</td>
+          <p className="ops-muted" style={{ margin: "12px 0" }}>
+            搜索路由 P50 {String(searchRoute?.samples ?? "0") === "0" ? "—" : dash(searchRoute?.p50)} ms · P95{" "}
+            {String(searchRoute?.samples ?? "0") === "0" ? "—" : dash(searchRoute?.p95)} ms · 样本 {formatCount(searchRoute?.samples ?? "0")}
+          </p>
+          <article className="ops-panel">
+            <h2 className="ops-h2">路由明细</h2>
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>路由</th>
+                  <th className="num">请求</th>
+                  <th className="num">失败</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {routes.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    <td className="num">{formatCount(row.calls)}</td>
+                    <td className="num">{formatCount(row.failed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </article>
+        </>
       ) : null}
       {channel === "search" ? (
-        <div className="space-y-2 text-sm">
-          <div>准入检索 {String(data.searches)}</div>
-          <p className="text-[var(--ink-2)]">{String(data.note ?? "")}</p>
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr>
-                <th className="px-3 py-2 text-left">租户</th>
-                <th className="px-3 py-2 text-left">知识库</th>
-                <th className="px-3 py-2 text-left">准入次数</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ranks.map((row) => (
-                <tr key={`${row.orgId}-${row.kbId}`} className="border-t border-[var(--line)]">
-                  <td className="px-3 py-2">{row.orgId.slice(0, 8)}</td>
-                  <td className="px-3 py-2">{row.kbId}</td>
-                  <td className="u-num px-3 py-2">{row.searches}</td>
+        <>
+          <div className="ops-cards" style={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))" }}>
+            <div className="ops-card">
+              <div className="label">准入检索次数</div>
+              <div className="value">{formatCount(String(data.searches ?? "0"))}</div>
+            </div>
+            <div className="ops-card">
+              <div className="label">搜索路由延迟</div>
+              <div className="ops-muted" style={{ marginTop: 8 }}>
+                本通道无时间序列，不绘制伪趋势。
+              </div>
+            </div>
+          </div>
+          <p className="ops-muted" style={{ margin: "12px 0" }}>
+            {String(data.note ?? "")}
+          </p>
+          <article className="ops-panel">
+            <h2 className="ops-h2">准入排名</h2>
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>租户</th>
+                  <th>知识库</th>
+                  <th className="num">准入次数</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {ranks.map((row) => (
+                  <tr key={`${row.orgId}-${row.kbId}`}>
+                    <td>
+                      <Link href={`/tenants/${row.orgId}?${params.toString()}`}>{row.orgId.slice(0, 8)}</Link>
+                      <CopyId id={row.orgId} />
+                    </td>
+                    <td>
+                      {row.kbId.length === 36 ? (
+                        <Link href={`/tenants/${row.orgId}/kbs/${row.kbId}?${params.toString()}`}>{row.kbId}</Link>
+                      ) : (
+                        row.kbId
+                      )}
+                    </td>
+                    <td className="num">{formatCount(row.searches)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </article>
+        </>
       ) : null}
       {channel === "model" ? (
-        <div className="space-y-2 text-sm">
-          <div>
-            记录 {String(data.modelCalls)} · 输入 {String(data.inputTokens)} · 输出 {String(data.outputTokens)} · 覆盖率{" "}
-            {formatRatio(data.coverage as number | null)}
-            {data.incomplete ? " · 用量不完整" : ""}
+        <>
+          <div className="ops-cards">
+            <div className="ops-card">
+              <div className="label">调用记录</div>
+              <div className="value">{formatCount(String(data.modelCalls ?? "0"))}</div>
+              {data.incomplete ? <div className="ops-muted">用量不完整</div> : null}
+            </div>
+            <div className="ops-card">
+              <div className="label">已知输入 Tokens</div>
+              <div className="value">{formatCount(String(data.inputTokens ?? "0"))}</div>
+            </div>
+            <div className="ops-card">
+              <div className="label">已知输出 Tokens</div>
+              <div className="value">{formatCount(String(data.outputTokens ?? "0"))}</div>
+            </div>
+            <div className="ops-card">
+              <div className="label">覆盖率</div>
+              <div className="value">{formatRatio(data.coverage as number | null)}</div>
+            </div>
           </div>
-          <p className="text-[var(--ink-2)]">{String(data.note ?? "")}</p>
-          <table className="min-w-full text-sm">
-            <thead>
-              <tr>
-                <th className="px-3 py-2 text-left">标签</th>
-                <th className="px-3 py-2 text-left">分类</th>
-                <th className="px-3 py-2 text-left">次数</th>
-                <th className="px-3 py-2 text-left">已知输入</th>
-                <th className="px-3 py-2 text-left">已知输出</th>
-                <th className="px-3 py-2 text-left">未知次数</th>
-              </tr>
-            </thead>
-            <tbody>
-              {labels.map((row) => (
-                <tr key={row.label} className="border-t border-[var(--line)]">
-                  <td className="px-3 py-2">{row.label}</td>
-                  <td className="px-3 py-2">{row.classified}</td>
-                  <td className="u-num px-3 py-2">{row.calls}</td>
-                  <td className="u-num px-3 py-2">{row.inputTokens}</td>
-                  <td className="u-num px-3 py-2">{row.outputTokens}</td>
-                  <td className="u-num px-3 py-2">{row.unknownCalls}</td>
+          <p className="ops-muted" style={{ margin: "12px 0" }}>
+            {String(data.note ?? "")}
+          </p>
+          <article className="ops-panel">
+            <h2 className="ops-h2">标签明细</h2>
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>标签</th>
+                  <th>分类</th>
+                  <th className="num">次数</th>
+                  <th className="num">已知输入</th>
+                  <th className="num">已知输出</th>
+                  <th className="num">未知次数</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {labels.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    <td>{row.classified}</td>
+                    <td className="num">{formatCount(row.calls)}</td>
+                    <td className="num">{formatCount(row.inputTokens)}</td>
+                    <td className="num">{formatCount(row.outputTokens)}</td>
+                    <td className="num">{formatCount(row.unknownCalls)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </article>
+        </>
       ) : null}
     </div>
   );

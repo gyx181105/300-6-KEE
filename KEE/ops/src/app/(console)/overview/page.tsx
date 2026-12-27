@@ -1,12 +1,21 @@
 "use client";
 
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { Building2, Search, Users, Cpu } from "lucide-react";
+import { DistributionCard } from "@/components/DistributionCard";
 import { LoadState } from "@/components/LoadState";
+import { MetricHelp } from "@/components/MetricHelp";
+import { PageHeader } from "@/components/PageHeader";
+import { QuotaBar } from "@/components/QuotaBar";
 import { StatCard } from "@/components/StatCard";
+import { StatusBadge } from "@/components/StatusBadge";
 import { TrendChart } from "@/components/TrendChart";
 import { useOps } from "@/components/useOps";
-import { dash, formatBytes, formatRatio } from "@/lib/format";
+import { sumSeriesField } from "@/lib/counts";
+import { dash, formatBytes, formatCount, formatRatio, formatStamp, resourceLabel, shortId } from "@/lib/format";
+import { hrefFor } from "@/lib/nav";
 
 type Overview = {
   snapshots: {
@@ -16,96 +25,204 @@ type Overview = {
     activeRate: number | null;
     monthSearches: string;
     sourceTokens: string | null;
+    sourceTokenWarning: string | null;
     billedStorage: string | null;
     todayIncomplete: boolean;
+    comparablePeriod: boolean;
     spaceStale: boolean;
     spaceAsOf: string | null;
   };
   series: Array<Record<string, string | null>>;
   applications: Array<{ application: string; tenants: string }>;
-  risks: Array<{ orgId: string; resource: string; risk: string; used: string; ratio: number | null }>;
+  risks: Array<{ orgId: string; resource: string; risk: string; used: string; limit: string | null; ratio: number | null }>;
 };
 
 function OverviewInner() {
   const params = useSearchParams();
+  const router = useRouter();
   const { data, meta, error, loading, reload } = useOps<Overview>("/api/ops/v1/overview");
+  const [mode, setMode] = useState<"app" | "plan">("app");
+  const [expand, setExpand] = useState(false);
+  const plans = useOps<{ plans: Array<{ plan: string; name: string; tenants: string }> }>("/api/ops/v1/resources", mode === "plan");
+
+  const searches = useMemo(() => (data ? sumSeriesField(data.series, "searches") : null), [data]);
+  const models = useMemo(() => (data ? sumSeriesField(data.series, "model_calls", "modelCalls") : null), [data]);
+
   if (loading) return <LoadState />;
   if (error || !data) return <LoadState error={error} onRetry={reload} />;
-  const query = params.toString();
-  const range = {
-    from: String(meta?.from ?? params.get("from") ?? ""),
-    to: String(meta?.to ?? params.get("to") ?? ""),
-    asOf: String(meta?.asOf ?? data.snapshots.spaceAsOf ?? ""),
-  };
+
+  const from = String(meta?.from ?? params.get("from") ?? "");
+  const to = String(meta?.to ?? params.get("to") ?? "");
+  const asOf = String(meta?.asOf ?? data.snapshots.spaceAsOf ?? "");
+  const range = { from, to, asOf };
+  const risks = expand ? data.risks : data.risks.slice(0, 4);
+  const planItems =
+    plans.data?.plans.map((row) => ({ key: row.plan, label: row.name || row.plan, value: row.tenants })) ?? [];
+  const appItems = data.applications.map((row) => ({ key: row.application, label: row.application, value: row.tenants }));
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-medium">总览</h1>
-      {data.snapshots.todayIncomplete ? <div className="text-sm text-[var(--ink-2)]">今日未完</div> : null}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <StatCard id="tenants" label="当前租户" value={data.snapshots.tenants} hint="当前快照" href={`/tenants?${query}`} range={range} />
-        <StatCard id="newTenants" label="区间新增" value={data.snapshots.newTenants} hint="区间流量" href={`/tenants?${query}`} range={range} />
+    <div>
+      <PageHeader
+        title="运营概览"
+        subtitle={`${from} 至 ${to}${data.snapshots.todayIncomplete ? " · 今日未完" : ""}${data.snapshots.spaceStale ? ` · 空间快照截至 ${formatStamp(data.snapshots.spaceAsOf)}，数据已过期` : ""}`}
+        actions={
+          <div className="ops-row">
+            <Link className="ops-outline" href={hrefFor("/tenants", params)}>
+              导出租户
+            </Link>
+          </div>
+        }
+      />
+      <div className="ops-cards">
         <StatCard
-          id="activeTenants"
-          label="业务活跃"
-          value={data.snapshots.activeTenants}
-          hint={`活跃率 ${formatRatio(data.snapshots.activeRate)} · 资源活跃`}
-          href={`/tenants?${query}`}
-          range={range}
+          label="租户总数"
+          value={formatCount(data.snapshots.tenants)}
+          hint={`区间新增 ${formatCount(data.snapshots.newTenants)} · 当前快照`}
+          icon={<Building2 size={16} strokeWidth={1.75} />}
+          href={hrefFor("/tenants", params)}
+        />
+        <div className="ops-card">
+          <div className="label">
+            <Users size={16} strokeWidth={1.75} />
+            <span>活跃租户</span>
+            <MetricHelp id="activeTenants" range={range} />
+          </div>
+          <div className="value">{formatCount(data.snapshots.activeTenants)}</div>
+          <div className="ops-muted">活跃率 {formatRatio(data.snapshots.activeRate)} · 资源活跃</div>
+        </div>
+        <StatCard
+          label={searches?.incomplete ? "本月检索" : "期间检索次数"}
+          value={formatCount(searches?.incomplete ? data.snapshots.monthSearches : searches?.total)}
+          hint={
+            searches?.incomplete
+              ? `序列不完整，仅展示本月检索 ${formatCount(data.snapshots.monthSearches)}`
+              : `本月配额月 ${formatCount(data.snapshots.monthSearches)}`
+          }
+          icon={<Search size={16} strokeWidth={1.75} />}
+          href={hrefFor("/usage", params, { channel: "search" })}
         />
         <StatCard
-          id="monthSearches"
-          label="本月检索"
-          value={data.snapshots.monthSearches}
-          hint="当前配额月"
-          href={`/usage?${query ? `${query}&` : ""}channel=search`}
-          range={range}
-        />
-        <StatCard id="sourceTokens" label="原文 Tokens" value={dash(data.snapshots.sourceTokens)} hint="当前资产" href={`/assets?${query}`} range={range} />
-        <StatCard
-          id="billedStorage"
-          label="计费存储"
-          value={formatBytes(data.snapshots.billedStorage)}
-          hint={data.snapshots.spaceStale ? "快照可能过期" : "当前快照"}
-          href={`/resources?${query}`}
-          range={range}
+          label="期间模型调用"
+          value={models?.incomplete ? "—" : formatCount(models?.total)}
+          hint={models?.incomplete ? "数据不完整，未对缺失桶补零" : "单位：次，不与检索加总"}
+          icon={<Cpu size={16} strokeWidth={1.75} />}
+          href={hrefFor("/usage", params, { channel: "model" })}
         />
       </div>
-      <section>
-        <h2 className="mb-2 text-base">检索与模型用量</h2>
-        <p className="mb-2 text-xs text-[var(--ink-2)]">单位：次。检索与模型分列，不加总。</p>
-        <TrendChart
-          data={data.series}
-          series={[
-            { key: "searches", name: "检索" },
-            { key: "model_calls", name: "模型" },
-          ]}
-        />
-      </section>
-      <section className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <h2 className="mb-2 text-base">应用分布</h2>
-          <p className="mb-2 text-xs text-[var(--ink-2)]">表示租户归属，不解释为每次请求来源。</p>
-          <ul className="space-y-1 text-sm">
-            {data.applications.map((row) => (
-              <li key={row.application} className="flex justify-between">
-                <a href={`/tenants?${query ? `${query}&` : ""}application=${encodeURIComponent(row.application)}`}>{row.application}</a>
-                <span className="u-num">{row.tenants}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <h2 className="mb-2 text-base">额度风险 Top 10</h2>
-          <ul className="space-y-1 text-sm">
-            {data.risks.length === 0 ? <li className="text-[var(--ink-2)]">当前没有额度风险</li> : null}
-            {data.risks.map((row) => (
-              <li key={`${row.orgId}-${row.resource}`}>
-                <a href={`/tenants/${row.orgId}?${query}`}>{row.orgId.slice(0, 8)}</a> · {row.resource} · {row.risk} · {row.used}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <div className="ops-grid">
+        <article className="ops-panel">
+          <div className="ops-pair">
+            <h2 className="ops-h2">用量趋势</h2>
+            <span className="ops-muted">单位：次 · 检索与模型分列</span>
+          </div>
+          <TrendChart data={data.series} />
+        </article>
+        {mode === "plan" && (plans.error || !plans.data) ? (
+          <article className="ops-panel">
+            <div className="ops-pair">
+              <h2 className="ops-h2">应用分布</h2>
+              <button type="button" className="ops-outline" onClick={() => setMode("app")}>
+                按应用
+              </button>
+            </div>
+            <p className="ops-muted">套餐分布暂不可用，已退回按应用。</p>
+            <DistributionCard
+              title=""
+              items={appItems}
+              onPick={(key) => router.push(hrefFor("/tenants", params, { application: key }))}
+            />
+          </article>
+        ) : (
+          <DistributionCard
+            title={mode === "app" ? "应用分布" : "套餐分布"}
+            note={mode === "app" ? "表示租户归属，不解释为每次请求来源。" : "按生效套餐统计。"}
+            items={mode === "app" ? appItems : planItems}
+            onPick={(key) =>
+              router.push(
+                mode === "app"
+                  ? hrefFor("/tenants", params, { application: key })
+                  : hrefFor("/tenants", params, { plan: key }),
+              )
+            }
+            extra={
+              <button type="button" className="ops-outline" onClick={() => setMode(mode === "app" ? "plan" : "app")}>
+                {mode === "app" ? "按套餐" : "按应用"}
+              </button>
+            }
+          />
+        )}
+      </div>
+      <div className="ops-grid">
+        <article className="ops-panel">
+          <div className="ops-pair">
+            <h2 className="ops-h2">配额预警</h2>
+            <Link className="ops-muted" href={hrefFor("/resources", params)}>
+              查看完整风险
+            </Link>
+          </div>
+          {data.risks.length === 0 ? <div className="ops-muted" style={{ marginTop: 12 }}>当前没有额度风险</div> : null}
+          <div className="ops-table-wrap" style={{ marginTop: 12 }}>
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>租户</th>
+                  <th>资源</th>
+                  <th className="num">已用</th>
+                  <th>使用率</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {risks.map((row) => (
+                  <tr key={`${row.orgId}-${row.resource}`}>
+                    <td>
+                      <Link href={`/tenants/${row.orgId}?${params.toString()}`}>{shortId(row.orgId)}</Link>
+                    </td>
+                    <td>{resourceLabel(row.resource)}</td>
+                    <td className="num">{formatCount(row.used)}</td>
+                    <td>
+                      <QuotaBar limit={row.limit} used={row.used} color="var(--red)" />
+                    </td>
+                    <td>
+                      <StatusBadge status={row.risk} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data.risks.length > 4 ? (
+            <button type="button" className="ops-outline" style={{ marginTop: 12 }} onClick={() => setExpand((value) => !value)}>
+              {expand ? "收起" : `展开查看前 ${data.risks.length} 条`}
+            </button>
+          ) : null}
+        </article>
+        <article className="ops-panel">
+          <div className="ops-pair">
+            <h2 className="ops-h2">知识资产</h2>
+            <span className="ops-muted">当前快照</span>
+          </div>
+          <Link href={hrefFor("/assets", params)} className="ops-pair" style={{ padding: "18px 0", borderBottom: "1px solid var(--line)" }}>
+            <div>
+              <div className="ops-muted">原文 Tokens</div>
+              <strong style={{ fontSize: 16 }}>{dash(data.snapshots.sourceTokens)}</strong>
+              {data.snapshots.sourceTokenWarning ? <div className="ops-muted">部分文档未计量，数值为下界</div> : null}
+            </div>
+            <span className="ops-muted">知识资产</span>
+          </Link>
+          <Link href={hrefFor("/resources", params)} className="ops-pair" style={{ padding: "18px 0" }}>
+            <div>
+              <div className="ops-muted">计费存储</div>
+              <strong style={{ fontSize: 16 }}>{formatBytes(data.snapshots.billedStorage)}</strong>
+              <div className="ops-muted">
+                截至 {formatStamp(data.snapshots.spaceAsOf)}
+                {data.snapshots.spaceStale ? " · 数据已过期" : ""}
+              </div>
+            </div>
+            <span className="ops-muted">套餐与配额</span>
+          </Link>
+        </article>
+      </div>
     </div>
   );
 }

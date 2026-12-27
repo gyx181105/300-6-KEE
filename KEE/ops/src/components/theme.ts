@@ -1,8 +1,41 @@
 "use client";
 
-export function applyTheme(theme: "light" | "dark" | "system") {
+export type ThemeName = "light" | "dark" | "system";
+
+export function readTheme(): ThemeName {
+  try {
+    const stored = localStorage.getItem("kee-ops-theme");
+    if (stored === "light" || stored === "dark" || stored === "system") return stored;
+  } catch {
+    // storage may be unavailable
+  }
+  return "system";
+}
+
+export function applyTheme(theme: ThemeName) {
   const dark =
     theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
-  localStorage.setItem("kee-ops-theme", theme);
+  try {
+    localStorage.setItem("kee-ops-theme", theme);
+  } catch {
+    // keep in-memory switch
+  }
+  window.dispatchEvent(new Event("kee-ops-theme"));
+}
+
+export function subscribeTheme(onChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const listener = () => {
+    if (readTheme() === "system") applyTheme("system");
+    onChange();
+  };
+  media.addEventListener("change", listener);
+  window.addEventListener("kee-ops-theme", onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    media.removeEventListener("change", listener);
+    window.removeEventListener("kee-ops-theme", onChange);
+    window.removeEventListener("storage", onChange);
+  };
 }

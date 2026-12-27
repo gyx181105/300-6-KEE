@@ -18,26 +18,26 @@ export function Pager({ total }: { total: string }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--ink-2)]">
+    <div className="ops-pair ops-muted" style={{ marginTop: 12 }}>
       <span>共 {total} 条</span>
-      <button className="rounded-md border border-[var(--line)] px-2 py-1" disabled={page <= 1} onClick={() => go(page - 1)}>
-        上一页
-      </button>
-      <span className="u-num">
-        {page} / {pages}
-      </span>
-      <button className="rounded-md border border-[var(--line)] px-2 py-1" disabled={page >= pages} onClick={() => go(page + 1)}>
-        下一页
-      </button>
-      {[25, 50, 100].map((size) => (
-        <button
-          key={size}
-          className={`rounded-md border px-2 py-1 ${pageSize === size ? "bg-[var(--surface-2)]" : "border-[var(--line)]"}`}
-          onClick={() => go(1, size)}
-        >
-          {size}
+      <div className="ops-row">
+        <button className="ops-outline" type="button" disabled={page <= 1} onClick={() => go(page - 1)}>
+          上一页
         </button>
-      ))}
+        <span className="u-num">
+          {page} / {pages}
+        </span>
+        <button className="ops-outline" type="button" disabled={page >= pages} onClick={() => go(page + 1)}>
+          下一页
+        </button>
+        <div className="ops-seg">
+          {[25, 50, 100].map((size) => (
+            <button key={size} type="button" aria-pressed={pageSize === size} onClick={() => go(1, size)}>
+              {size}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
