@@ -13,6 +13,7 @@ import { Tokens } from "./pages/Tokens";
 import { Chat } from "./pages/Chat";
 import { DocViewer } from "./pages/DocViewer";
 import { DocsPage } from "./pages/Docs";
+import { PlanUsage } from "./pages/PlanUsage";
 import { Home } from "./pages/Home";
 import { OpenPlatform } from "./pages/OpenPlatform";
 import { Graph } from "./pages/Graph";
@@ -97,6 +98,12 @@ const searchRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { q?: string } => ({
     q: typeof search.q === "string" ? search.q : undefined,
   }),
+});
+
+const usageRoute = createRoute({
+  getParentRoute: () => kbRoute,
+  path: "usage",
+  component: PlanUsage,
 });
 
 const platformRoute = createRoute({
@@ -270,6 +277,18 @@ const kbSettingsRoute = createRoute({
    也可能什么都没有（新设备、清过缓存），只能等 useKb 解析出来 */
 /* **逐条写出来，不用工厂函数**：工厂里的 path 是 string，类型系统认不出
    字面量，别处 `redirect({ to: "/graph" })` 就通不过。啰嗦换类型安全 */
+const openRedirect = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/open",
+  component: () => <KbRedirect page="open" />,
+});
+
+const usageRedirect = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/usage",
+  component: () => <KbRedirect page="usage" />,
+});
+
 const legacyHomeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/home",
@@ -328,6 +347,8 @@ const routeTree = rootRoute.addChildren([
   accountShellRoute.addChildren([accountRoute, myKbsRoute, tokensRoute, adminRoute]),
   appRoute.addChildren([
     indexRoute,
+    openRedirect,
+    usageRedirect,
     legacyHomeRoute,
     legacyGraphRoute,
     legacySearchRoute,
@@ -342,6 +363,7 @@ const routeTree = rootRoute.addChildren([
       searchRoute,
       homeRoute,
       platformRoute,
+      usageRoute,
       graphRoute,
       docRoute,
       libraryRoute,

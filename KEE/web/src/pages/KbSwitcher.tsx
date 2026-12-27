@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronDown, Layers, Plus } from "lucide-react";
+import { ChevronDown, Layers, Plus, Settings, Library } from "lucide-react";
 import { api, type Kb } from "../api";
 import { S } from "../i18n";
 import { Button, Input, Row } from "../ui";
@@ -58,7 +58,7 @@ export function KbSwitcher({
     /* 库切换器。**弹层是 shadcn 的 Popover**，与顶栏另外两个面板同一副：
        从前是「胶囊原地长成面板」的手写过渡，第一行要把胶囊本身再画一遍、
        触发器打开时还得隐身。现在触发器就是触发器，面板就是面板。 */
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(v) => (v ? setOpen(true) : dismiss())}>
       <PopoverTrigger asChild>
         {/* 胶囊：无底无框，图标与导航标签同一档灰、同一个大小和线宽（15 / 1.8），
             名字与标签同一个字号和字重（正文、中等），颜色是正文色——它是当前库的
@@ -69,51 +69,54 @@ export function KbSwitcher({
           title={S.nav.kbLabel}
           /* 内距 12，与全站的行、以及顶栏字标的 pl-3 同一个数。
              从前是 8，图标贴着胶囊的左缘——胶囊一有底（悬停、打开）就看得出来 */
-          className="h-8 max-w-64 border-0 px-3"
+          className="h-8 min-w-0 max-w-64 shrink border-0 px-2 sm:px-3"
           icon={<Layers size={15} strokeWidth={1.8} className="text-ink-2" />}
         >
-          <span className="truncate text-body font-medium text-ink">{name}</span>
+          <span className="truncate text-body font-medium text-ink">
+            {name}
+          </span>
           <ChevronDown size={12} className="shrink-0 text-ink-2" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-max min-w-64 max-w-80 overflow-hidden p-0"
+        className="w-max min-w-64 max-w-80 max-h-(--radix-popover-content-available-height) overflow-y-auto p-0"
       >
-          {/* 查找：没有自己的框（bare）——它是面板的一段，不是面板里摆的一个控件。
+        {/* 查找：没有自己的框（bare）——它是面板的一段，不是面板里摆的一个控件。
               打开就聚焦，一开口就能打字；Esc 与外点由 Popover 统一管 */}
-          <div className="border-b border-line px-4 py-3">
-            <Input
-              bare
-              autoFocus
-              className="w-full text-body"
-              placeholder={S.nav.findKb}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          <div className="u-scroll max-h-80 overflow-y-auto">
-            <KbMenuList
-              kbs={shown}
-              currentId={kb?.id}
-              grouped={!needle}
-              onPick={(id) => {
-                dismiss();
-                if (id !== kb?.id) onChange(id);
-              }}
-            />
-            {shown.length === 0 && (
-              <p className="px-4 py-3 text-body text-ink-2">{S.nav.noKbMatch}</p>
-            )}
-          </div>
-          {/* 新建钉在最下面，不混在列里：它不是一个库。去的是「我的知识库」，
+        <div className="border-b border-line px-4 py-3">
+          <Input
+            bare
+            autoFocus
+            className="w-full text-body"
+            placeholder={S.nav.findKb}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <div className="u-scroll max-h-80 overflow-y-auto">
+          <KbMenuList
+            kbs={shown}
+            currentId={kb?.id}
+            grouped={!needle}
+            onPick={(id) => {
+              dismiss();
+              if (id !== kb?.id) onChange(id);
+            }}
+          />
+          {shown.length === 0 && (
+            <p className="px-4 py-3 text-body text-ink-2">{S.nav.noKbMatch}</p>
+          )}
+        </div>
+        {/* 新建钉在最下面，不混在列里：它不是一个库。去的是「我的知识库」，
               带上 create——落地就是表单，不用到了那一页再找一次按钮 */}
+        <div className="border-t border-line py-1">
           {(me.data?.is_admin ||
             wsRole.data?.role === "admin" ||
             wsRole.data?.role === "owner") && (
             <Row
               density="menu"
-              className="gap-3 border-t border-line px-4 py-3 text-body"
+              className="gap-3 px-4 py-2 text-body"
               icon={<Plus size={14} />}
               onClick={() => {
                 dismiss();
@@ -123,6 +126,31 @@ export function KbSwitcher({
               {S.settings.kbs.newKb}
             </Row>
           )}
+          {kb && (
+            <Row
+              density="menu"
+              className="gap-3 px-4 py-2 text-body"
+              icon={<Settings size={14} />}
+              onClick={() => {
+                dismiss();
+                navigate({ to: "/kb/$kbId/settings", params: { kbId: kb.id } });
+              }}
+            >
+              {S.nav.kbSettings}
+            </Row>
+          )}
+          <Row
+            density="menu"
+            className="gap-3 px-4 py-2 text-body"
+            icon={<Library size={14} />}
+            onClick={() => {
+              dismiss();
+              navigate({ to: "/account/kbs" });
+            }}
+          >
+            {S.nav.allKbs}
+          </Row>
+        </div>
       </PopoverContent>
     </Popover>
   );

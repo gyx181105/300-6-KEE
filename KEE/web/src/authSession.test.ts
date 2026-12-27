@@ -149,3 +149,26 @@ describe("a tab keeps a person's chat state only for that person", () => {
     expect(kbStore.get()).toBe("next-users-kb");
   });
 });
+
+describe("knowledge base shortcuts in the user menu", () => {
+  const user = { display_name: "Member", is_admin: false } as User;
+  it("keeps the active KB and hides admin controls from members", () => {
+    const menu = UserMenu({ user, kbId: "team" });
+    for (const [label, page] of [[S.platform.title, "open"], [S.nav.usage, "usage"]]) {
+      action(menu, label)();
+      expect(hooks.navigate).toHaveBeenLastCalledWith({
+        to: "/kb/$kbId/" + page, params: { kbId: "team" },
+      });
+    }
+    expect(() => action(menu, S.nav.admin)).toThrow("Missing action");
+  });
+  it("resolves the KB from account pages and preserves admin access", () => {
+    const menu = UserMenu({ user: { ...user, is_admin: true } });
+    action(menu, S.platform.title)();
+    expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/open" });
+    action(menu, S.nav.admin)();
+    expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/admin" });
+    action(menu, S.nav.tokens)();
+    expect(hooks.navigate).toHaveBeenLastCalledWith({ to: "/account/tokens" });
+  });
+});

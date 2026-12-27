@@ -1,4 +1,4 @@
-import { Button, Chip, MenuSelect } from "../ui";
+import { Button, Chip, GithubMark, MenuSelect } from "../ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +12,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Languages,
+  Code2,
+  ChartPie,
+  KeyRound,
   Layers,
   Monitor,
   Moon,
@@ -57,7 +60,21 @@ const THEME_ICONS: Record<Theme, ReactNode> = {
 /** 菜单里的一行：与顶栏另外两个面板的行同一副（px-4 py-2，正文号，图标 gap 3） */
 const ITEM = "gap-3 rounded-none px-4 py-2 text-body";
 
-export function UserMenu({ user }: { user: User }) {
+export function UserMenu({
+  user,
+  version,
+  kbId,
+}: {
+  user: User;
+  version?: string;
+  kbId?: string;
+}) {
+  // Outside the KB shell, resolve the last accessible knowledge base via KbRedirect.
+  const goToKb = (page: "open" | "usage") => {
+    setOpen(false);
+    if (kbId) navigate({ to: `/kb/$kbId/${page}`, params: { kbId } });
+    else navigate({ to: `/${page}` });
+  };
   const [theme, setThemeState] = useState<Theme>(() => getTheme());
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
@@ -83,10 +100,16 @@ export function UserMenu({ user }: { user: User }) {
        不是与个人资料、管理并列的动作。 */
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="u-avatar-btn">
+        <Button
+          variant="ghost"
+          className="u-avatar-btn"
+          aria-label={user.display_name}
+        >
           {/* 24：胶囊是 32 高（顶栏所有控件同一个高度），头像两边各留 4 */}
           <Avatar name={user.display_name} size={24} />
-          <span className="text-body text-ink-2">{user.display_name}</span>
+          <span className="hidden sm:block max-w-32 truncate text-body text-ink-2">
+            {user.display_name}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       {/* **行的节奏跟顶栏另外两个面板一样**（px-4 py-2 text-body，整行出血）：
@@ -117,14 +140,34 @@ export function UserMenu({ user }: { user: User }) {
             {S.account.profile}
           </DropdownMenuItem>
           {/* 人人可看：全部可见库 + 我在每个库的身份 */}
-          <DropdownMenuItem className={ITEM} onSelect={() => go("/account/kbs")}>
+          <DropdownMenuItem
+            className={ITEM}
+            onSelect={() => go("/account/kbs")}
+          >
             <Layers size={13} />
-            {S.account.kbsNav}
+            {S.nav.myKbs}
+          </DropdownMenuItem>
+          <DropdownMenuItem className={ITEM} onSelect={() => goToKb("usage")}>
+            <ChartPie size={13} />
+            {S.nav.usage}
+          </DropdownMenuItem>
+        </div>
+        <div className="border-t border-line py-1">
+          <DropdownMenuItem className={ITEM} onSelect={() => goToKb("open")}>
+            <Code2 size={13} />
+            {S.platform.title}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={ITEM}
+            onSelect={() => go("/account/tokens")}
+          >
+            <KeyRound size={13} />
+            {S.nav.tokens}
           </DropdownMenuItem>
           {user.is_admin && (
             <DropdownMenuItem className={ITEM} onSelect={() => go("/admin")}>
               <ShieldCheck size={13} />
-              {S.account.administration}
+              {S.nav.admin}
             </DropdownMenuItem>
           )}
         </div>
@@ -156,10 +199,23 @@ export function UserMenu({ user }: { user: User }) {
               icon: THEME_ICONS[t],
             }))}
           />
+          <DropdownMenuItem asChild className={ITEM}>
+            <a href={S.login.githubUrl} target="_blank" rel="noreferrer">
+              <GithubMark size={13} />
+              {S.nav.about}
+              {version && (
+                <span className="ml-auto text-fine text-ink-2">v{version}</span>
+              )}
+            </a>
+          </DropdownMenuItem>
         </div>
 
         <div className="border-t border-line py-1">
-          <DropdownMenuItem className={ITEM} variant="destructive" onSelect={logout}>
+          <DropdownMenuItem
+            className={ITEM}
+            variant="destructive"
+            onSelect={logout}
+          >
             <LogOut size={13} />
             {S.nav.signOut}
           </DropdownMenuItem>

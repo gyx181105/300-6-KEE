@@ -443,6 +443,18 @@ export const zh: Strings = {
     latest: "最近一篇文档的摘要",
   },
   nav: {
+    engineering: "知识工程",
+    kbSettings: "知识库设置",
+    allKbs: "管理全部知识库",
+    myKbs: "我的知识库",
+    usage: "套餐与用量",
+    orgUsage: "按当前组织的全部知识库汇总，包含回收站中的文档。",
+    tokens: "个人访问令牌",
+    admin: "管理控制台",
+    about: "关于 KEE",
+    help: "帮助文档",
+    primary: "知识库导航",
+
     workspaceLabel: "工作区",
     kbLabel: "知识库",
     findKb: "查找知识库…",

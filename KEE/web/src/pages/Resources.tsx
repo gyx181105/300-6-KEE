@@ -56,7 +56,7 @@ export function Plans() {
   </SettingsCard>;
 }
 
-function Usage({data}:{data:ResourceSnapshot}) {
+export function Usage({data}:{data:ResourceSnapshot}) {
   const {plan:p,space:s,usage:u}=data;
   const rows = [
     [names.storage_bytes,s.storage_bytes,p.storage_bytes,1048576],

@@ -482,6 +482,18 @@ export const en = {
     latest: "Latest document summary",
   },
   nav: {
+    engineering: "Knowledge engineering",
+    kbSettings: "Knowledge base settings",
+    allKbs: "Manage all knowledge bases",
+    myKbs: "My knowledge bases",
+    usage: "Plan & usage",
+    orgUsage: "Totals cover all knowledge bases in your organization, including trashed documents.",
+    tokens: "Personal access tokens",
+    admin: "Admin console",
+    about: "About KEE",
+    help: "Help",
+    primary: "Knowledge base navigation",
+
     workspaceLabel: "Workspace",
     kbLabel: "Knowledge base",
     findKb: "Find a knowledge base…",

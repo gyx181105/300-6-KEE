@@ -77,6 +77,8 @@ export function KbRedirect({
   page,
 }: {
   page:
+    | "open"
+    | "usage"
     | "home"
     | "graph"
     | "search"
@@ -87,15 +89,20 @@ export function KbRedirect({
     | "review"
     | "settings";
 }) {
-  const { kb } = useKb();
+  const { kb, settled } = useKb();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!kb) return;
+    if (!kb) {
+      if (settled && (page === "open" || page === "usage")) {
+        navigate({ to: "/account/kbs", replace: true });
+      }
+      return;
+    }
     navigate({
       to: `/kb/$kbId/${page}`,
       params: { kbId: kb.id },
       replace: true,
     });
-  }, [kb, page, navigate]);
+  }, [kb, settled, page, navigate]);
   return null;
 }

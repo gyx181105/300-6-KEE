@@ -1747,6 +1747,7 @@ export const api = {
   }),
   resourcePlans: () => request<ResourcePlan[]>("/api/v1/admin/resource-plans"),
   savePlan: (p:ResourcePlan) => request<ResourcePlan>("/api/v1/admin/resource-plans/"+p.code,{method:"PUT",body:JSON.stringify({...p,code:undefined})}),
+  kbResources: (id: string) => request<ResourceSnapshot>(`/api/v1/kbs/${id}/resources`),
   tenantResources:(id:string)=>request<ResourceSnapshot>("/api/v1/admin/tenants/"+id+"/resources"),
   assignPlan:(id:string,plan:string|null)=>request("/api/v1/admin/tenants/"+id+"/resources",{method:"PUT",body:JSON.stringify({plan})}),
   health: () =>
