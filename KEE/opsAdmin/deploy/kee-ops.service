@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/kee/ops
-EnvironmentFile=/opt/kee/ops/.env
+WorkingDirectory=/opt/kee/opsAdmin
+EnvironmentFile=/opt/kee/opsAdmin/.env
 Environment=NODE_ENV=production
 Environment=PORT=8317
 ExecStart=/usr/bin/env pnpm start:prod

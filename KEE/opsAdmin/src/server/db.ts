@@ -43,7 +43,7 @@ export async function query<T extends QueryResultRow>(
       throw new OpsError(504, "QUERY_TIMEOUT", "查询超时，请缩小范围后重试");
     }
     if (message.includes("does not exist") || message.includes("kee_ops")) {
-      throw new OpsError(503, "OPS_SCHEMA_MISSING", "运营视图尚未安装，请先执行 ops/sql");
+      throw new OpsError(503, "OPS_SCHEMA_MISSING", "运营视图尚未安装，请先执行 opsAdmin/sql");
     }
     throw new OpsError(503, "DB_UNAVAILABLE", "数据库查询失败，请重试");
   } finally {

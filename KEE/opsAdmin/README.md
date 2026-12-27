@@ -11,12 +11,12 @@
 - 已执行 KEE 迁移至 0135
 - 本机无 Docker 时，使用已安装的 PostgreSQL/pgvector。有 Docker 时可先 `cd KEE && docker compose up -d db`
 
-macOS 无 Docker 时，可用本机 Postgres 监听独立端口，不要占用正在跑的业务库。先建空库，再启动一次 `kee-server` 让它执行 0001–0135，最后应用 `ops/sql`。
+macOS 无 Docker 时，可用本机 Postgres 监听独立端口，不要占用正在跑的业务库。先建空库，再启动一次 `kee-server` 让它执行 0001–0135，最后应用 `opsAdmin/sql`。
 
 ## 初始化
 
 ```bash
-cd KEE/ops
+cd KEE/opsAdmin
 cp .env.example .env
 pnpm install --frozen-lockfile
 ```
@@ -41,7 +41,7 @@ pnpm stats:refresh
 先启动 KEE API（`:1516`），再：
 
 ```bash
-cd KEE/ops
+cd KEE/opsAdmin
 pnpm db:verify
 pnpm dev
 ```
@@ -52,7 +52,7 @@ pnpm dev
 
 同步到服务器可用 `KEE_OPS_SSH=user@host KEE_OPS_SSH_PORT=23322 ./scripts/deploy-server.sh`。该脚本只同步代码并构建，不写入口令，也不对生产库执行 DDL。单元文件在 `deploy/`。
 
-升级时先停调度与 ops，再应用新的 `ops/sql` 并刷新快照。失败则执行 `sql/rollback.sql` 后恢复上一版 ops 进程。原 KEE 登录、文库、图谱和检索不受影响。
+升级时先停调度与 opsAdmin，再应用新的 `opsAdmin/sql` 并刷新快照。失败则执行 `sql/rollback.sql` 后恢复上一版 opsAdmin 进程。原 KEE 登录、文库、图谱和检索不受影响。
 
 若部署关闭了密码登录，本版会提示需另接已有 OIDC，不会绕过登录。
 

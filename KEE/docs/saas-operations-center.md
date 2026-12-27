@@ -6,7 +6,7 @@
 
 ## 1. 给 Cursor 的执行任务
 
-在 **`KEE/ops/`** 新建可独立启动、构建和部署的 Next.js 应用，产品名为 **KEE SaaS 运营管理中心**。首版供平台超级管理员使用，回答以下问题。
+在 **`KEE/opsAdmin/`** 新建可独立启动、构建和部署的 Next.js 应用，产品名为 **KEE SaaS 运营管理中心**。首版供平台超级管理员使用，回答以下问题。
 
 1. 有多少租户在用 KEE，哪些应用贡献了增量？
 2. 哪些企业的存储、文档或本月检索额度快用完了？
@@ -61,7 +61,7 @@
 
 ### 3.2 数据库权限
 
-- 在现有 KEE 数据库新增独立 `kee_ops` schema。SQL 脚本存放于 `ops/sql/`，由 DBA 或独立发布账号一次性执行。应用启动只检测，不执行 DDL。所有业务对象按实际 schema 全限定，默认 public。
+- 在现有 KEE 数据库新增独立 `kee_ops` schema。SQL 脚本存放于 `opsAdmin/sql/`，由 DBA 或独立发布账号一次性执行。应用启动只检测，不执行 DDL。所有业务对象按实际 schema 全限定，默认 public。
 - 运行账号 `kee_ops_reader` 仅具 CONNECT、指定 schema USAGE 和逐个授权视图的 SELECT。禁止写权限、超级用户、继承业务角色、BYPASSRLS 和直接 SELECT 业务表。检查 PUBLIC 继承的权限，尤其是可泄露敏感数据的函数。遇到已有不安全授权先报告，不擅改共享库全局授权。
 - 视图所有者为独立受限角色。涉及 resource_space 的快照由受控刷新账号计算，运行账号不直接执行需业务表权限的函数。验证运行账号查询 users、llm_settings、documents、chunks 和密钥相关表均失败。禁止正文、明文问题、原始向量、API Key、外部身份标识和文件名进入运营视图或导出。
 - 使用 pg 参数绑定；排序、分组、粒度、导出字段用固定白名单。连接池每实例初始上限 5，连接超时 3 秒，普通查询超时 5 秒，导出 30 秒。只读事务，finally 释放连接。迁移缺失返回明确错误，不降级到高权限连接。
@@ -199,14 +199,14 @@ GROUP BY org_id;
 
 | 路径 | 职责 |
 | --- | --- |
-| ops/src/app/(console)/ | 共享布局、总览、租户、资产、用量、套餐、增强、系统页 |
-| ops/src/app/api/ops/v1/ | Route Handlers，身份、校验、审计、统一异常转换 |
-| ops/src/server/ | auth、db、repositories、services、audit、export；模块标记 server-only，数据库查询禁止进入客户端 |
-| ops/src/lib/ | Zod 契约、筛选、时区与格式化、公用类型、指标说明 |
-| ops/src/components/ | 筛选器、统计卡、趋势图、风险标签、明细表、分页、状态与刷新提示 |
-| ops/sql/ | 00_preflight、01_roles、02_views、03_snapshots、04_grants、verify、rollback，按序编号 |
-| ops/scripts/ | 刷新、对账、只读权限验证、测试数据生成 |
-| ops/tests/ | unit、integration、e2e、脱敏 fixtures、性能基准 |
+| opsAdmin/src/app/(console)/ | 共享布局、总览、租户、资产、用量、套餐、增强、系统页 |
+| opsAdmin/src/app/api/ops/v1/ | Route Handlers，身份、校验、审计、统一异常转换 |
+| opsAdmin/src/server/ | auth、db、repositories、services、audit、export；模块标记 server-only，数据库查询禁止进入客户端 |
+| opsAdmin/src/lib/ | Zod 契约、筛选、时区与格式化、公用类型、指标说明 |
+| opsAdmin/src/components/ | 筛选器、统计卡、趋势图、风险标签、明细表、分页、状态与刷新提示 |
+| opsAdmin/sql/ | 00_preflight、01_roles、02_views、03_snapshots、04_grants、verify、rollback，按序编号 |
+| opsAdmin/scripts/ | 刷新、对账、只读权限验证、测试数据生成 |
+| opsAdmin/tests/ | unit、integration、e2e、脱敏 fixtures、性能基准 |
 | ops/README.md、.env.example | 安装、端口、权限、初始化、定时刷新、反向代理、升级及回滚 |
 
 所有新接口共用 `/api/ops/v1` 前缀，严禁提供任意 SQL 或通用上游代理。页面与导出共用 service。服务端组件可以直接调用同一受保护 service，避免内部 HTTP 自请求。
@@ -312,10 +312,10 @@ KEE_OPS_SESSION_IDLE_MINUTES=30
 KEE_OPS_EXPORT_LIMIT=50000
 ```
 
-交付时在 ops/package.json 提供以下命令。以下是目标契约，当前仓库尚未实现。
+交付时在 opsAdmin/package.json 提供以下命令。以下是目标契约，当前仓库尚未实现。
 
 ```bash
-cd KEE/ops
+cd KEE/opsAdmin
 pnpm install --frozen-lockfile
 pnpm db:verify
 pnpm lint

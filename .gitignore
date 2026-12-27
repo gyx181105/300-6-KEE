@@ -1,4 +1,6 @@
-/target
+# 仓库根是 300-6-KEE，引擎在 KEE/。带前导斜杠的规则只匹配仓库根，
+# 盖不住 KEE/target、KEE/web/dist 这类嵌套产物。
+target/
 **/*.rs.bk
 .env
 node_modules/
@@ -32,6 +34,8 @@ _*.txt
 # `--from-manifest` 按清单逐字节重建（action=parse&oldid 不可变）。
 /scripts/bench/corpora/wiki-history.json
 /scripts/bench/corpora/wiki-history.manifest.json
+/KEE/scripts/bench/corpora/wiki-history.json
+/KEE/scripts/bench/corpora/wiki-history.manifest.json
 # subset-corpus.mjs 切出来的子集同理：它是清单加一行命令的产物，不是素材。
 # 命令写进跑测记录，语料本身不进仓库。
 /scripts/bench/corpora/wiki-*-subset.json
@@ -39,6 +43,11 @@ _*.txt
 /scripts/bench/corpora/contracts/edgar/
 /scripts/bench/corpora/contracts/cuad/
 /scripts/bench/corpora/contracts/lease-kb-*.json
+/KEE/scripts/bench/corpora/wiki-*-subset.json
+/KEE/scripts/bench/corpora/wiki-nov2023.json
+/KEE/scripts/bench/corpora/contracts/edgar/
+/KEE/scripts/bench/corpora/contracts/cuad/
+/KEE/scripts/bench/corpora/contracts/lease-kb-*.json
 
 # KEE local switch backup
 .kee-switch-overlay/
@@ -48,4 +57,15 @@ kee-data.tgz
 kee.dump
 kee-v1.0.0/
 输出 ppt/
-.DS_Store
+
+# 超管前端 KEE/opsAdmin 的构建、依赖和本地环境
+.pnpm-store/
+KEE/opsAdmin/.next/
+KEE/opsAdmin/out/
+KEE/opsAdmin/node_modules/
+KEE/opsAdmin/coverage/
+KEE/opsAdmin/test-results/
+KEE/opsAdmin/playwright-report/
+KEE/opsAdmin/*.tsbuildinfo
+KEE/opsAdmin/.env*
+!KEE/opsAdmin/.env.example

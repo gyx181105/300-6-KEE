@@ -105,7 +105,7 @@ L0 / L1 / L2 库分布、按库加工覆盖、排队、运行、失败、待补�
 先保证 KEE `:1516` 已运行，再：
 
 ```bash
-cd KEE/ops
+cd KEE/opsAdmin
 pnpm install --frozen-lockfile
 pnpm db:verify
 pnpm build
@@ -130,7 +130,7 @@ pnpm start
 运营中心不改 Rust、不改业务表、不改原后台。首次需要 DBA 在 **已迁移到 0135 的 KEE 库** 上执行 ops SQL。应用进程只检测，不跑 DDL。
 
 ```bash
-cd /path/to/KEE/ops
+cd /path/to/KEE/opsAdmin
 cp .env.example .env
 # 编辑 .env：KEE_API_BASE_URL、KEE_OPS_ORIGIN、KEE_OPS_DATABASE_URL
 pnpm install --frozen-lockfile
@@ -150,7 +150,7 @@ pnpm start
 
 `.env` 中 Web 进程只用只读账号 `kee_ops_reader`。`KEE_OPS_ORIGIN` 必须与浏览器地址栏的源完全一致，否则登录后的写请求会被 CSRF 校验拒绝。HTTPS 终止后把 Origin 改成 `https://...`，Cookie 会带 Secure。
 
-升级：先停刷新任务和运营中心，再应用新的 `ops/sql` 并刷新快照。失败则执行 `sql/rollback.sql`，恢复上一版进程。回滚不撤销 KEE 迁移 0132–0135。原 KEE 登录、文库、图谱和检索不受影响。
+升级：先停刷新任务和运营中心，再应用新的 `opsAdmin/sql` 并刷新快照。失败则执行 `sql/rollback.sql`，恢复上一版进程。回滚不撤销 KEE 迁移 0132–0135。原 KEE 登录、文库、图谱和检索不受影响。
 
 ## 9. 常见问题
 

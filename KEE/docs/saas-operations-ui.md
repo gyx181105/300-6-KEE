@@ -6,7 +6,7 @@
 
 - [已确认的首页 HTML Demo](./KEE-Console.html) 是视觉基准。下载或在本地浏览器打开，GitHub 文件页只展示源码。在仓库根目录可执行 `open KEE/docs/KEE-Console.html`（macOS）。先在 1440 × 960 查看两种主题，再切换 7 / 30 / 90 天、图例、分布维度和配额名单。
 - [原始产品需求](./saas-operations-center.md) 定义业务和权限，[运行说明](./ops-usage.md) 用于本机验证。若与样稿有差异，按真实接口确定数值与可用操作，按本文件确定布局及降级方式。
-- 实施目录为 [KEE/ops](../ops/)。开始前读 [AGENTS.md](../ops/AGENTS.md) 和本机安装的 Next.js 对应指南。保留 Next.js App Router、React、TypeScript、Tailwind、Lucide React、Recharts、TanStack Table 与现有 pnpm 锁文件。本文后续源码路径相对 `KEE/ops/`。
+- 实施目录为 [KEE/opsAdmin](../opsAdmin/)。开始前读 [AGENTS.md](../opsAdmin/AGENTS.md) 和本机安装的 Next.js 对应指南。保留 Next.js App Router、React、TypeScript、Tailwind、Lucide React、Recharts、TanStack Table 与现有 pnpm 锁文件。本文后续源码路径相对 `KEE/opsAdmin/`。
 - 本轮完成 7 个一级页面、2 个详情页和登录页，覆盖公共布局、交互、错误态、主题及移动端。根路径保持跳转。仅改运营端展示层及其测试，不改 Rust、主站、服务端鉴权、数据表、统计 SQL、API 契约或计费规则。缺失字段列为后续接口需求。
 
 ## 1. Cursor 执行顺序
@@ -78,7 +78,7 @@
 
 ## 4. 首页 /overview 对照实施
 
-以 [Demo](./KEE-Console.html) 的视觉位置为准，先用 [getOverview](../ops/src/server/services.ts) 现有响应完成首屏。以下调整用于适配生产统计。
+以 [Demo](./KEE-Console.html) 的视觉位置为准，先用 [getOverview](../opsAdmin/src/server/services.ts) 现有响应完成首屏。以下调整用于适配生产统计。
 
 | 位置 | 内容与数据 | 动作或缺失处理 |
 |---|---|---|
@@ -203,6 +203,6 @@
 | UI-10 | 模拟未授权、网络断开、部分接口失败、慢请求、连续切换筛选 | 无卡死、旧响应覆盖或未授权内容。独立模块可恢复 |
 | UI-11 | 仅键盘完成导航、图例切换、筛选、复制和弹层关闭 | 焦点顺序合理，操作有反馈，图表有等价文本 |
 
-在 `KEE/ops` 执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build`。按运行说明在隔离环境执行 `pnpm test:integration` 和 `pnpm test:e2e`，用 `pnpm dev` 在 8317 端口人工验收。保留已有鉴权测试，补充主题、列表往返、图表缺失、配额边界和导出交互用例。测试环境缺失时列出阻塞原因，不能以静态 Demo 跑通代替应用验收。
+在 `KEE/opsAdmin` 执行 `pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build`。按运行说明在隔离环境执行 `pnpm test:integration` 和 `pnpm test:e2e`，用 `pnpm dev` 在 8317 端口人工验收。保留已有鉴权测试，补充主题、列表往返、图表缺失、配额边界和导出交互用例。测试环境缺失时列出阻塞原因，不能以静态 Demo 跑通代替应用验收。
 
 提交时附路由清单、两主题截图、实际测试命令与结果、与样稿差异及其数据原因。截图用隔离夹具，禁止提交真实客户信息、凭据、构建缓存。每批修改独立可回退，回退 UI 不应要求回滚数据库。
