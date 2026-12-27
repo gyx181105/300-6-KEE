@@ -1729,6 +1729,13 @@ export interface Comparison {
   vector_used: boolean;
 }
 export const api = {
+  home: (kb: string) => request<import("./brief").HomeData>(`/api/v1/kbs/${kb}/briefs`),
+  brief: (kb: string, doc: string) =>
+    request<import("./brief").DocumentBrief>(`/api/v1/kbs/${kb}/briefs?document_id=${doc}`),
+  queueBriefs: (kb: string, doc?: string) =>
+    request<{ queued: number }>(`/api/v1/kbs/${kb}/briefs`, {
+      method: "POST", body: JSON.stringify({ document_id: doc }),
+    }),
   contextStatus: (kb: string) => request<{
     level: number; ready: number; total: number; pending: number; failed: number; admin: boolean;
   }>(`/api/v1/kbs/${kb}/context`),

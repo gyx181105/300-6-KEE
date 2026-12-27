@@ -289,6 +289,10 @@ pub fn router(state: AppState, cfg: &AppConfig) -> Router {
             post(datasource_routes::explore),
         )
         .route(
+            "/kbs/{id}/briefs",
+            get(crate::briefs::read).post(crate::briefs::backfill),
+        )
+        .route(
             "/kbs/{id}/documents",
             get(documents_routes::list)
                 .post(documents_routes::upload)

@@ -77,6 +77,7 @@ export function KbRedirect({
   page,
 }: {
   page:
+    | "home"
     | "graph"
     | "search"
     | "chat"

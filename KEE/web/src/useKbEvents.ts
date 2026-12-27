@@ -79,7 +79,7 @@ export function useKbEvents(kbId: string | undefined) {
       `/api/v1/kbs/${kbId}/events`,
       {
         document: () => {
-          push(["documents", kbId]);
+          push(["documents", kbId], ["briefs", kbId]);
           // 文档详情的处理时间线也要跟着 status / graph_status 走
           push(["docDetail"]);
           pushGraph();

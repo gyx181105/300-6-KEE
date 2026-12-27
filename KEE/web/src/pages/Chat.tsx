@@ -75,6 +75,7 @@ import { NodCard } from "./PendingFacts";
 import { stepDetail, stepLabel } from "../steps";
 import { NextStep, nextStep, useReadiness } from "./NextStep";
 import { KbMenuList } from "./KbMenuList";
+import { takeQuestion } from "../brief";
 import { DRAFT_KEY, fetchMe, lastKey } from "../authSession";
 
 /* `Turn` 定义在 liveAnswer 里：进行中的那一次也是一串 Turn，
@@ -278,6 +279,13 @@ export function Chat() {
   useEffect(() => {
     if (!kb || kb.id !== kbId) return;
     if (!routeConvId) {
+      const suggestion = takeQuestion(kb.id);
+      if (suggestion) {
+        sessionStorage.removeItem(lastKey(kb.id));
+        setInput(suggestion);
+        inputRef.current?.focus();
+        return;
+      }
       const last = sessionStorage.getItem(lastKey(kb.id));
       if (last) {
         navigate({

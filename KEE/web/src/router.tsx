@@ -13,6 +13,7 @@ import { Tokens } from "./pages/Tokens";
 import { Chat } from "./pages/Chat";
 import { DocViewer } from "./pages/DocViewer";
 import { DocsPage } from "./pages/Docs";
+import { Home } from "./pages/Home";
 import { Graph } from "./pages/Graph";
 import { Library } from "./pages/Library";
 import { Login } from "./pages/Login";
@@ -59,8 +60,7 @@ const indexRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/",
   beforeLoad: () => {
-    // 首页 = 图谱：产品的差异化门面
-    throw redirect({ to: "/graph" });
+    throw redirect({ to: "/home" });
   },
 });
 
@@ -96,6 +96,12 @@ const searchRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { q?: string } => ({
     q: typeof search.q === "string" ? search.q : undefined,
   }),
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => kbRoute,
+  path: "home",
+  component: Home,
 });
 
 const graphRoute = createRoute({
@@ -257,6 +263,12 @@ const kbSettingsRoute = createRoute({
    也可能什么都没有（新设备、清过缓存），只能等 useKb 解析出来 */
 /* **逐条写出来，不用工厂函数**：工厂里的 path 是 string，类型系统认不出
    字面量，别处 `redirect({ to: "/graph" })` 就通不过。啰嗦换类型安全 */
+const legacyHomeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/home",
+  component: () => <KbRedirect page="home" />,
+});
+
 const legacyGraphRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/graph",
@@ -309,6 +321,7 @@ const routeTree = rootRoute.addChildren([
   accountShellRoute.addChildren([accountRoute, myKbsRoute, tokensRoute, adminRoute]),
   appRoute.addChildren([
     indexRoute,
+    legacyHomeRoute,
     legacyGraphRoute,
     legacySearchRoute,
     legacyChatRoute,
@@ -320,6 +333,7 @@ const routeTree = rootRoute.addChildren([
     kbRoute.addChildren([
       chatRoute.addChildren([chatConversationRoute]),
       searchRoute,
+      homeRoute,
       graphRoute,
       docRoute,
       libraryRoute,

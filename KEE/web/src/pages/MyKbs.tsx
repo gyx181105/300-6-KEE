@@ -90,7 +90,7 @@ export function MyKbs() {
       );
   const openKb = (id: string) => {
     setKb(id);
-    navigate({ to: "/kb/$kbId/graph", params: { kbId: id } });
+    navigate({ to: "/kb/$kbId/home", params: { kbId: id } });
   };
 
   return (

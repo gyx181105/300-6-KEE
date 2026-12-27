@@ -12,6 +12,7 @@ import { AddOntologyRegressionDialog } from "./AddOntologyRegressionDialog";
 import { QuotedText } from "../ui/citation";
 import { ChunkInspector } from "./ContextLab";
 import { ProcessTimeline } from "./ProcessTimeline";
+import { DocumentSummary } from "./Home";
 import { SourcesRail } from "./SourcesRail";
 
 const DOC_PAGE = 12;
@@ -115,6 +116,9 @@ export function DocViewer() {
         />
 
         <ProcessTimeline doc={doc} />
+        {doc.status === "ready" && !doc.deleted_at && (
+          <DocumentSummary key={doc.id} kbId={doc.kb_id} docId={doc.id} />
+        )}
 
         <div className="space-y-3">
           {pagedChunks.map((c) => {

@@ -1,3 +1,4 @@
+import { clearQuestion } from "./brief";
 import type { QueryClient } from "@tanstack/react-query";
 import { api, clearSessionToken, type User } from "./api";
 import { liveAnswer } from "./liveAnswer";
@@ -18,6 +19,7 @@ const OWNER_KEY = "kee.account";
 
 /** 这个标签页自己的：回答活得比页面长（liveAnswer），草稿和上次会话活得过刷新 */
 function clearTab() {
+  clearQuestion();
   liveAnswer.clear();
   sessionStorage.removeItem(DRAFT_KEY);
   // 倒着走：删掉一个键，后面的下标会前移

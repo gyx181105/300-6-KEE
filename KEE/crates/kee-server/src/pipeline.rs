@@ -286,6 +286,12 @@ async fn run(state: &AppState, input: &ProcessingInput) -> anyhow::Result<()> {
         tracing::info!(%document_id, "discarding a superseded document completion");
         return Ok(());
     }
+    // Optional AI metadata must never block document availability.
+    if kb_row.kind == "knowledge" && settings.as_ref().is_some_and(|s| s.chat_ready()) {
+        if let Err(error) = crate::briefs::queue(state, doc.kb_id, document_id).await {
+            tracing::warn!(%document_id, %error, "could not schedule document brief");
+        }
+    }
     emit_pipeline_stage(document_id, doc.kb_id, "ready");
     if graph_status == Some("queued") {
         emit_pipeline_stage(document_id, doc.kb_id, "extract_queued");

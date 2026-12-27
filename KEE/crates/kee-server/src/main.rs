@@ -49,6 +49,7 @@ mod ticket;
 mod ticket_golden_tests;
 mod time_resolution;
 mod token_stats;
+mod briefs;
 mod contextual;
 mod time_text;
 mod type_alignment;
@@ -401,6 +402,8 @@ async fn dispatch(st: &state::AppState, job: &kee_store::jobs::Job) -> anyhow::R
             tracing::info!(job_id = job.id, "noop 任务执行成功");
             Ok(())
         }
+        "document_brief" => briefs::process(st, &job.payload).await,
+        "knowledge_brief" => briefs::rollup(st, &job.payload).await,
         "context_document" => contextual::process(st, &job.payload).await,
         "process_document" => {
             let id = payload_document_id(&job.payload)?;

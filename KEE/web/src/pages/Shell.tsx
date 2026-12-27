@@ -7,6 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import {
+  House,
   Database,
   Library as LibraryIcon,
   ListChecks,
@@ -29,7 +30,7 @@ import { usePageTitle } from "../useTitle";
 import { fetchMe } from "../authSession";
 
 const TABS = [
-  // 图谱是门面，排第一；两种查询方式（Search/Ask）随后
+  { to: "/kb/$kbId/home", label: S.home.title, Icon: House },
   { to: "/kb/$kbId/graph", label: S.nav.graph, Icon: Waypoints },
   { to: "/kb/$kbId/search", label: S.nav.search, Icon: SearchIcon },
   { to: "/kb/$kbId/chat", label: S.nav.ask, Icon: MessagesSquare },
@@ -55,7 +56,7 @@ export function Shell() {
   // 标题跟随当前 tab：`Graph · KEE`；文档查看页归入 Library
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const tabLabel =
-    TABS.find((t) => pathname.startsWith(t.to))?.label ??
+    TABS.find((t) => pathname.startsWith(t.to.replace("$kbId", kb?.id ?? "")))?.label ??
     (pathname.startsWith("/doc/") ? S.nav.library : undefined);
   usePageTitle(S.app.name, tabLabel);
   // 全局唯一的 KB 事件流连接：文档/审核状态实时刷新（替轮询）。告警也从它来
@@ -125,7 +126,7 @@ export function Shell() {
           三处左缘从此是同一条竖线，往下看不会错位。
           py-1 而不是 py-2：药丸自己已经 32 高，外面再垫 8 上下，整条 48，
           压着下面的正文；垫 4 是 40，与顶栏 48 加起来正好一屏不占太多 */}
-      <nav className="glass-strong border-x-0 border-t-0 shrink-0 flex items-center gap-1 px-2 py-1">
+      <nav className="overflow-x-auto whitespace-nowrap glass-strong border-x-0 border-t-0 shrink-0 flex items-center gap-1 px-2 py-1">
         {TABS.map(({ to, label, Icon }) => (
           <Link
             key={to}
