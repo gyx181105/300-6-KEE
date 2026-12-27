@@ -15,6 +15,11 @@ data/
 !/docs/decisions/
 !/docs/design/
 !/docs/pipeline.md
+!/docs/ops-usage.md
+!/docs/opsAdmin-ui-versions.md
+!/docs/saas-operations-center.md
+!/docs/saas-operations-ui.md
+!/docs/saas-operations-ui-v2.md
 .claude/
 
 # 测量台与临时脚本的运行产物。**按前缀整段忽略**：
