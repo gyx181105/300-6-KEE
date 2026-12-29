@@ -1,0 +1,64 @@
+.av-panel {
+  --av-rule: color-mix(in srgb, currentColor 14%, transparent);
+  --av-mark: var(--u-accent, currentColor);
+  border: 1px solid var(--av-rule);
+  border-radius: 1em;
+  margin-block: 1em;
+  padding: 1em 1.2em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.av-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding-bottom: .7em;
+  border-bottom: 1px solid var(--av-rule);
+}
+.av-heading button {
+  border: 1px solid var(--av-rule);
+  border-radius: 2em;
+  color: inherit;
+  background: transparent;
+  padding: .25em .85em;
+  font-size: .88em;
+  cursor: pointer;
+}
+.av-heading button:hover { background: var(--av-rule); }
+.av-scroll { overflow-x: auto; }
+.av-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(5em, 27%) minmax(0, 1fr);
+  gap: .4em 1em;
+  padding: 1em 0 0 1.5em;
+}
+.av-label { font-weight: 550; }
+.av-timeline .av-row::before, .av-steps .av-row::before {
+  content: "";
+  position: absolute;
+  top: 1.48em;
+  left: .16em;
+  width: .6em;
+  height: .6em;
+  border-radius: 50%;
+  background: var(--av-mark);
+}
+.av-steps .av-row::before { border-radius: .12em; }
+.av-panel :is(.av-timeline, .av-steps) .av-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 2.25em;
+  bottom: -1.3em;
+  left: .46em;
+  border-left: 1px solid var(--av-rule);
+}
+.av-bars .av-row { grid-template-columns: 1fr auto; padding-left: 0; }
+.av-track { grid-column: 1 / -1; background: var(--av-rule); }
+.av-track, .av-track > div { height: .5em; border-radius: 1em; }
+.av-track > div { background: var(--av-mark); }
+@container (max-width: 24em) {
+  .av-row { grid-template-columns: 1fr; gap: .15em; }
+}
