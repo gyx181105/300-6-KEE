@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ConsoleShell } from "@/components/ConsoleShell";
 import { requireOpsAdmin } from "@/server/auth";
+import { opsEnv } from "@/server/env";
 import { OpsError } from "@/server/errors";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     redirect("/login?reason=expired");
   }
   return (
-    <ConsoleShell displayName={displayName} email={email}>
+    <ConsoleShell displayName={displayName} email={email} demo={opsEnv().demo}>
       {children}
     </ConsoleShell>
   );

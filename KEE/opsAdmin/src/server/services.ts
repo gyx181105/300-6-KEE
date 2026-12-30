@@ -2,6 +2,7 @@ import "server-only";
 import { query } from "./db";
 import { OpsError } from "./errors";
 import { opsEnv } from "./env";
+import * as demo from "./demo";
 import type { ListFilters } from "@/lib/filters";
 import { escapeLike } from "@/lib/filters";
 import { eventWindow, fillCalendar, isTodayRange, todayIncomplete } from "@/lib/dates";
@@ -35,6 +36,7 @@ function tenantBucketSql(granularity: ListFilters["granularity"], hourly: boolea
 }
 
 export async function getOverview(filters: ListFilters) {
+  if (opsEnv().demo) return demo.getOverview(filters);
   const window = eventWindow(filters.from, filters.to);
   const tenants = await query<{
     total: string;
@@ -177,6 +179,7 @@ export async function getOverview(filters: ListFilters) {
 }
 
 export async function listTenants(filters: ListFilters, timeoutMs = 5000) {
+  if (opsEnv().demo) return demo.listTenants(filters);
   const params: unknown[] = [];
   const where: string[] = ["true"];
   if (filters.orgId) {
@@ -252,6 +255,7 @@ export async function listTenants(filters: ListFilters, timeoutMs = 5000) {
 }
 
 export async function getTenant(orgId: string, filters: ListFilters) {
+  if (opsEnv().demo) return demo.getTenant(orgId, filters);
   const tenant = await query<Record<string, unknown>>(
     `SELECT * FROM kee_ops.v_tenants WHERE org_id = $1`,
     [orgId],
@@ -301,6 +305,7 @@ export async function getTenant(orgId: string, filters: ListFilters) {
 }
 
 export async function getKb(orgId: string, kbId: string) {
+  if (opsEnv().demo) return demo.getKb(orgId, kbId);
   const rows = await query<Record<string, unknown>>(
     `SELECT a.org_id::text AS "orgId", a.workspace_id::text AS "workspaceId", a.kb_id::text AS "kbId",
             a.kind, a.context_level AS "contextLevel",
@@ -322,6 +327,7 @@ export async function getKb(orgId: string, kbId: string) {
 }
 
 export async function listAssets(filters: ListFilters, timeoutMs = 5000) {
+  if (opsEnv().demo) return demo.listAssets(filters);
   const params: unknown[] = [];
   const where: string[] = ["true"];
   if (filters.orgId) {
@@ -378,6 +384,7 @@ export async function listAssets(filters: ListFilters, timeoutMs = 5000) {
 }
 
 export async function getUsage(filters: ListFilters) {
+  if (opsEnv().demo) return demo.getUsage(filters);
   const channel = filters.channel ?? "api";
   const window = eventWindow(filters.from, filters.to);
   if (channel === "api") {
@@ -492,6 +499,7 @@ export async function getUsage(filters: ListFilters) {
 }
 
 export async function listEvents(filters: ListFilters, cursor?: string) {
+  if (opsEnv().demo) return demo.listEvents(filters, cursor);
   const window = eventWindow(filters.from, filters.to);
   const params: unknown[] = [window.startIso, window.endIso];
   const where = [`occurred_at >= $1`, `occurred_at < $2`];
@@ -536,6 +544,7 @@ async function loadLimits() {
 }
 
 export async function listRisks(filters: ListFilters) {
+  if (opsEnv().demo) return demo.listRisks(filters);
   const rows = await loadLimits();
   const items = [];
   for (const row of rows) {
@@ -567,6 +576,7 @@ export async function listRisks(filters: ListFilters) {
 }
 
 export async function getResources(filters: ListFilters) {
+  if (opsEnv().demo) return demo.getResources(filters);
   const plans = await query<{ plan: string; tenants: string; name: string | null }>(
     `SELECT coalesce(t.effective_plan, 'unknown') AS plan,
             coalesce(t.effective_plan_name, t.effective_plan, 'unknown') AS name,
@@ -615,6 +625,7 @@ export async function getResources(filters: ListFilters) {
 }
 
 export async function getContext(filters: ListFilters) {
+  if (opsEnv().demo) return demo.getContext(filters);
   const levels = await query<{ level: string; kbs: string }>(
     `SELECT context_level::text AS level, count(*)::text AS kbs FROM kee_ops.v_kb_assets GROUP BY 1 ORDER BY 1`,
   );
@@ -679,6 +690,7 @@ export async function getContext(filters: ListFilters) {
 }
 
 export async function getSystem() {
+  if (opsEnv().demo) return demo.getSystem();
   const refresh = await query<Record<string, unknown>>(`SELECT * FROM kee_ops.v_refresh ORDER BY object_name`);
   const meta = await query<{ value: string }>(`SELECT value FROM kee_ops.v_meta WHERE key = 'migration_version'`);
   const quality = await query<{ unmeasured: string; unknown: string }>(

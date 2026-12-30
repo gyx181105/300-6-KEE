@@ -18,5 +18,6 @@ export function opsEnv() {
     exportLimit: Number(process.env.KEE_OPS_EXPORT_LIMIT ?? "50000"),
     cookieSecure: origin.startsWith("https://"),
     meterCoverageStart: process.env.KEE_OPS_METER_COVERAGE_START?.trim() || null,
+    demo: ["1", "true", "on"].includes(process.env.KEE_OPS_DEMO?.trim().toLowerCase() ?? ""),
   };
 }

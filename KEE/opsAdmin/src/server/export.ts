@@ -61,5 +61,5 @@ export async function buildExport(report: keyof typeof REPORTS, filters: ListFil
     selected,
     rows.map((row) => selected.map((column) => (row[column] == null ? "" : String(row[column])))),
   );
-  return { csv, rows: rows.length, filename: `${report}-${filters.from}-${filters.to}.csv` };
+  return { csv, rows: rows.length, filename: `${opsEnv().demo ? "demo-" : ""}${report}-${filters.from}-${filters.to}.csv` };
 }

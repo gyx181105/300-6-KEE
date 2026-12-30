@@ -45,6 +45,42 @@ export function citedSources(turn: Turn): Source[] {
   return turn.sources.filter((s) => cited.has(s.n));
 }
 
+/** 落款要列的来源：有角标就只列用到的；正文没写 `[n]`（如 remember）但仍检索到了，
+ *  就把检索结果列出来——否则人看得见「6 个来源」却点不进去。 */
+export function listedSources(turn: Turn): Source[] {
+  const cited = citedSources(turn);
+  if (cited.length > 0) return cited;
+  return turn.sources ?? [];
+}
+
+/** 同一文档多条摘录收成一组，避免落款刷六行同名文件。最多 {@link SOURCE_GROUP_CAP} 组。 */
+export const SOURCE_GROUP_CAP = 4;
+
+export type SourceGroup = { sources: Source[] };
+
+export function groupSourcesForDisplay(sources: Source[]): SourceGroup[] {
+  const buckets = new Map<string, Source[]>();
+  const order: string[] = [];
+  for (const s of sources) {
+    const key =
+      s.kind === "charter"
+        ? `charter:${s.slug ?? s.filename}`
+        : s.document_id
+          ? `doc:${s.document_id}`
+          : `one:${s.n}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      buckets.set(key, bucket);
+      order.push(key);
+    }
+    bucket.push(s);
+  }
+  return order.slice(0, SOURCE_GROUP_CAP).map((key) => ({
+    sources: buckets.get(key)!,
+  }));
+}
+
 /** 这条回答要不要挂「未引用任何来源」（#547）。
  *
  *  判据只看数据：说完了、正文一条来源都没引，就挂——招呼、拒答挂着无害，

@@ -533,9 +533,28 @@ body::before {
 .u-modal-in {
   animation: u-modal-panel-kf 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* 右侧证据抽屉（对话点来源）：从右滑入，不挡中间答案 */
+@keyframes u-drawer-in-kf {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.u-drawer-panel {
+  background: var(--u-modal-surface);
+  box-shadow: var(--u-lift-strong);
+  animation: u-drawer-in-kf 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 /* 系统设了减少动效就只留淡入：位移与缩放是装饰，可读性不是 */
 @media (prefers-reduced-motion: reduce) {
   .u-modal-in {
+    animation: u-modal-scrim-kf 0.14s ease-out both;
+  }
+  .u-drawer-panel {
     animation: u-modal-scrim-kf 0.14s ease-out both;
   }
 }
