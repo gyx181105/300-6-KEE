@@ -145,3 +145,6 @@ export function MedicationTimeline({ records, zh = true }: Locale & { records: M
     <small>{zh ? "仅展示记录中的用药区间，不推断实际服药或调整方案。" : "Recorded periods only. Adherence is unknown."}</small>
   </div>;
 }
+
+export { OrganMap, type LesionRecord } from "./OrganMap";
+export { resolveOrgan, organIds, type OrganId } from "./organs";

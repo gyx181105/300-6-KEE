@@ -1,0 +1,37 @@
+.mvk-map { container-type: inline-size; }
+.mvk-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1em;
+  margin-top: 1em;
+}
+.mvk-figure {
+  padding: .65em;
+  background: var(--mvk-tint);
+  border-radius: .9em;
+  align-self: start;
+}
+.mvk-figure svg { display: block; width: 100%; max-width: 24em; margin: auto; }
+.mvk-figure small { padding: .35em .5em; line-height: 1.6; }
+.mvk-outline { stroke: var(--mvk-rule); fill: var(--mvk-tint); }
+.mvk-contour { fill: none; stroke: var(--mvk-rule); stroke-width: 2; }
+.mvk-organ { fill: currentColor; fill-opacity: .11; stroke: currentColor; stroke-opacity: .35; stroke-width: 1.3; }
+.mvk-organ.linked { cursor: pointer; fill: var(--mvk-focus); fill-opacity: .36; stroke: var(--mvk-focus); stroke-opacity: 1; }
+.mvk-organ.linked:hover, .mvk-organ[data-active="true"] { fill-opacity: .85; stroke-width: 2.3; }
+.mvk-side, .mvk-callout { font-size: 13px; font-weight: 550; fill: currentColor; }
+.mvk-side { opacity: .65; }
+.mvk-callout { cursor: pointer; color: var(--mvk-focus); }
+.mvk-callout path { pointer-events: none; fill: none; stroke: currentColor; stroke-width: 1.25; }
+.mvk-callout rect { stroke: currentColor; fill: currentColor; fill-opacity: .05; }
+.mvk-callout[aria-pressed="true"] rect, .mvk-callout:focus-visible rect { fill-opacity: .15; stroke-width: 2; }
+.mvk-findings { max-height: 31em; overflow-y: auto; padding-right: .15em; }
+.mvk-finding { padding: .85em; border: 1px solid var(--mvk-rule); border-radius: .8em; }
+.mvk-finding + .mvk-finding { margin-top: .6em; }
+.mvk-finding button { cursor: pointer; color: inherit; background: transparent; border: none; font-size: .82em; text-decoration: underline; text-underline-offset: .2em; }
+.mvk-finding-title { margin: .5em 0; }
+.mvk-field { display: grid; grid-template-columns: 30% 1fr; gap: .45em; padding-block: .2em; font-size: .88em; }
+.mvk-field > span:first-child { opacity: .68; }
+@container (max-width: 34em) {
+  .mvk-map-grid { grid-template-columns: minmax(0, 1fr); }
+  .mvk-findings { max-height: none; }
+}

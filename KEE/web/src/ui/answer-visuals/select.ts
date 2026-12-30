@@ -2,6 +2,7 @@
 // shape/unit checks, and an explicit request for plain output wins.
 export function intent(question: string) {
   if (/纯文本|纯文字|仅文字|只用文字|只要文字|仅用文字|只用一句话|不要画|不要生成图|表格形式|表格展示|不要.{0,3}(?:图|可视化)|不用画|无需.{0,2}图|(?:用|以|给|成|要|仅|只|输出|显示|生成|提供).{0,3}表格|plain text|no charts?|\btable\b/i.test(question)) return "plain";
+  if (/病灶|病变位置|器官定位|器官分布|器官关联|结节分布|影像所见|organ map|lesion location|lesion distribution/i.test(question)) return "organ";
   if (/用药时间|用药记录|用药史|给药记录|剂量变化|用药过程|用药情况|medication history|medication timeline/i.test(question)) return "medication";
   if (/生存曲线|生存分析|生存率|kaplan.?meier|survival curve/i.test(question)) return "survival";
   if (/ROC曲线|\bROC\b|受试者工作特征|AUC/i.test(question)) return "roc";

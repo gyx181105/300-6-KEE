@@ -45,4 +45,4 @@
 
 ## Medical Visualization Kit
 
-[医疗组件和模拟提问](../medical-visualization-kit/README.md)涵盖全病程甘特图、多指标联合趋势、临床路径决策树和治疗方案对比矩阵。复用整个对话渲染器时请同时复制同级 medical-visualization-kit 目录。
+[医疗组件和模拟提问](../medical-visualization-kit/README.md)涵盖人体器官定位图、全病程甘特图、多指标趋势、临床决策树、治疗方案对比、用药时间轴、生存分析、ROC 与预测扇形图。复用整个对话渲染器时请同时复制同级 medical-visualization-kit 目录。

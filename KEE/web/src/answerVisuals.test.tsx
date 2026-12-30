@@ -274,3 +274,43 @@ it("waits for complete answers, respects opt-out and never silently cuts a cohor
   expect(answer("ROC", roc + "1|1\n0|0\n".repeat(20))).toContain("mvk-roc");
   expect(answer("ROC", roc + "1|1\n0|0\n".repeat(251))).toContain("<table");
 });
+
+const anatomy = "器官|病灶|具体部位|大小|描述与来源\n---|---|---|---|---\n";
+const lesion = "肝脏|低密度灶 A|S6 段|12 × 9 mm|性质待定 [1]";
+it("links multiple findings to the same organ without losing details or evidence", () => {
+  const html = answer("病灶在哪里？", anatomy + lesion + "\n肝|结节 B|S3 段|7 mm|[2]");
+  expect(html).toContain("mvk-map");
+  expect(html).toContain("肝脏 · 2");
+  expect(html.match(/class="mvk-finding"/g)).toHaveLength(2);
+  expect(html.match(/class="mvk-organ linked"/g)).toHaveLength(1);
+  for (const s of ["S6 段", "12 × 9 mm", "性质待定", "#cite-1", "#cite-2"]) expect(html).toContain(s);
+});
+
+it("preserves patient laterality in English and Chinese", () => {
+  const html = answer("器官定位", anatomy + "右肺|结节|上叶|6 mm|待查\n左肾|囊性灶|下极|12 mm|待查");
+  expect(html).toContain('data-organ="rightLung" class="mvk-organ linked"');
+  expect(html).toContain('data-organ="leftKidney" class="mvk-organ linked"');
+  expect(html).toContain("患者右");
+  expect(answer("Map lesions", "Organ|Lesion|Location\n---|---|---\nLeft lung|A|Upper lobe"))
+    .toContain('data-organ="leftLung" class="mvk-organ linked"');
+});
+
+it.each([
+  "肺|结节|上叶", "双肺|多发结节|双侧", "肝门淋巴结|结节|肝门区",
+  "左肺|结节|右肺上叶", "右肾|囊肿|左侧", "肺|病灶|未提及", "肝脏|未见异常|未提及",
+  "右肺|未见明显结节|右上叶", "左肾|囊性灶|双肾", "肝左叶|低密度灶|右叶",
+])("keeps uncertain or negative rows off the map: %s", row => {
+  const extra = row + "|未提及|[3]";
+  expect(answer("病灶分布", anatomy + extra)).toContain("<table");
+  const html = answer("病灶分布", anatomy + lesion + "\n" + extra);
+  expect(html).toContain("未定位 · 1");
+  expect(html).toContain("#cite-3");
+  expect(html.match(/class="mvk-organ linked"/g)).toHaveLength(1);
+});
+
+it("does not map incomplete answers, malformed tables or an explicit table request", () => {
+  expect(answer("器官定位", anatomy + lesion, false)).toContain("<table");
+  expect(answer("用表格展示病灶", anatomy + lesion)).toContain("<table");
+  expect(answer("器官定位", anatomy + "肝脏|结节")).toContain("<table");
+  expect(answer("器官定位", "器官|数量\n---|---\n肝脏|5")).toContain("<table");
+});

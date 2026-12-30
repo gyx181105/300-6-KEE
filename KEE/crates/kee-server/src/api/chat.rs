@@ -716,6 +716,13 @@ const PRESENTATION: &str = "\nChoose the clearest answer from the user's intent 
     - Comparing treatments: 治疗方案 | 适用条件 | 风险与局限 | 证据来源 (Treatment | Indications | \
       Risks and limitations | Evidence). One option per row. Mark unknowns explicitly. \
       Preserve evidence quality and citations. Do not rank treatments.\n\
+    - Organ localization or lesion distribution: for one patient and exam use 器官 | 病灶 | \
+      具体部位 | 大小 | 描述与来源 (Organ | Lesion | Site | Size | Description and source). \
+      One finding per row. Use the explicit organ name including documented laterality \
+      (左肺, 右肺, 左肾, 右肾, 肝脏, etc.). Keep lobes and segments in Site. Never infer side, \
+      size, coordinates, malignancy or metastasis. Retain uncertain wording, measurements, \
+      units and citations. Mark absent fields 未提及 or Not stated. Keep negative findings \
+      in prose. Never split a bilateral or multifocal finding into invented records.\n\
     For the following charts use exact documented data only. Do not invent inputs, \
     estimate points from a summary, truncate cohorts or generate predictions. Keep all \
     qualifiers, sources and units. If the required inputs are missing, explain what is \

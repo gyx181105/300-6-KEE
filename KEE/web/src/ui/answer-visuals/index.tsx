@@ -1,5 +1,6 @@
 import { Children, createContext, useContext, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 import "./visuals.css";
+import { organFindings, organTable } from "./organFindings";
 import { clinicalSeries, seriesTable } from "./clinicalSeries";
 import { clinicalView } from "./clinical";
 import { advanced, medical } from "./advanced";
@@ -74,7 +75,9 @@ export function AnswerTable(props: ComponentProps<"table">) {
     const headers = parts(parts(parts(props.children, "thead")[0], "tr")[0], "th");
     const body = parts(parts(props.children, "tbody")[0], "tr");
     const head = headers.map(node => plain(node, true));
-    const series = seriesTable(hint, head);
+    const anatomy = organTable(hint, head);
+    if (anatomy && (!complete || body.length > 30 || head.length > 7)) return <table {...props} />;
+    const series = !anatomy && seriesTable(hint, head);
     if (series && (!complete || !body.length || body.length > 500 || head.length > 8)) return <table {...props} />;
     if (head.length >= 2 && body.length && (series || (head.length <= 7 && body.length <= 30))) {
       const rows = body.map(row => parts(row, "td"));
@@ -88,6 +91,13 @@ export function AnswerTable(props: ComponentProps<"table">) {
       }));
       const valid = (v: string) => !!v && !v.includes("�");
       if (head.every(valid) && text.every(row => row.length === head.length && row.every(valid))) {
+        if (anatomy) {
+          const chart = organFindings(head, text, rows);
+          if (!chart) return <table {...props} />;
+          return <Frame title={chart.title} zh={chart.zh} source={<table {...props} />}>
+            {chart.view}
+          </Frame>;
+        }
         if (series) {
           const chart = clinicalSeries(hint, head, text, rows);
           if (!chart) return <table {...props} />;
@@ -102,7 +112,7 @@ export function AnswerTable(props: ComponentProps<"table">) {
         </Frame>;
       }
     }
-    if (series) return <table {...props} />;
+    if (series || anatomy) return <table {...props} />;
   }
   const data = readTable(props.children, hint);
   if (!data) return <table {...props} />;
