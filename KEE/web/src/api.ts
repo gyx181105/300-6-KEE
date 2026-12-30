@@ -127,6 +127,8 @@ export interface TokenView extends TokenPolicy {
   revoked_at: string | null;
   created_at: string;
   daily?: TokenDay[];
+  /** 本月这枚令牌用掉的 token 量 */
+  tokens?: number;
 }
 
 export interface Workspace {

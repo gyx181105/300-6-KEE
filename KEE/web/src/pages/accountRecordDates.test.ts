@@ -30,6 +30,7 @@ function render(page: FunctionComponent, data: [string[], unknown][]) {
 }
 
 const days = (html: string) => html.match(/\d{4}-\d{2}-\d{2}/g);
+const stamps = (html: string) => html.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/g);
 
 describe("record moments on the account pages", () => {
   it("dates tokens by the reader's calendar, not by UTC", () => {
@@ -47,8 +48,14 @@ describe("record moments on the account pages", () => {
       revoked_at: "2026-10-15T22:10:00Z",
     };
     const html = render(Tokens, [[["tokens"], { tokens: [laptop, old] }]]);
-    // 一行一行：用过、到期、发放；撤掉的那把只有发放和撤销
-    expect(days(html)).toEqual(["2026-10-16", "2026-11-15", "2026-10-16", "2026-10-01", "2026-10-16"]);
+    // 一行一行：用过、到期、发放；撤掉的那把只有发放和撤销。时刻到秒。
+    expect(stamps(html)).toEqual([
+      "2026-10-16 07:45:00",
+      "2026-11-15 07:30:00",
+      "2026-10-16 07:30:00",
+      "2026-10-01 04:00:00",
+      "2026-10-16 06:10:00",
+    ]);
   });
 
   it("dates a membership by the reader's calendar, not by UTC", () => {

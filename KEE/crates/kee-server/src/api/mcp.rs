@@ -246,7 +246,12 @@ pub async fn handle(
                         question: None,
                     };
                     let mut sink = ToolSink::default();
-                    tools::dispatch(&ctx, &mut sink, name, &args).await
+                    let result = tools::dispatch(&ctx, &mut sink, name, &args).await;
+                    crate::meter::record_usage(
+                        0,
+                        kee_ingest::count_tokens(&result.text) as i64,
+                    );
+                    result
                 }
             };
             let _ = kee_store::audit::record(

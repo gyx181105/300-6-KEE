@@ -50,6 +50,7 @@ export const en = {
     key: "Key",
     copyKey: "Copy key",
     curve: "Call curve",
+    tokenVolume: "Tokens",
     debugKb: "Knowledge base",
     needKb: "Create a knowledge base before testing an endpoint.",
     create: "Create token",
