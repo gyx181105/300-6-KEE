@@ -1,0 +1,40 @@
+.mvk {
+  --mvk-rule: color-mix(in srgb, currentColor 16%, transparent);
+  --mvk-tint: color-mix(in srgb, currentColor 5%, transparent);
+  --mvk-focus: var(--u-danger, #bd4352);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  margin-top: 1em;
+}
+.mvk-split, .mvk-switch { display: flex; flex-wrap: wrap; align-items: center; gap: .4em .8em; }
+.mvk-split { justify-content: space-between; }
+.mvk-muted, .mvk small, .mvk-scale { font-size: .86em; opacity: .8; }
+.mvk small { display: block; }
+.mvk-episode, .mvk-series { padding-block: .85em; border-top: 1px solid var(--mvk-rule); }
+.mvk-course > .mvk-split, .mvk-trends > .mvk-split { padding-bottom: .6em; }
+.mvk-track { background: var(--mvk-tint); border-radius: 1em; margin: .5em 0; height: .58em; position: relative; overflow: hidden; }
+.mvk-track i { position: absolute; height: 100%; border-radius: 1em; background: currentColor; min-width: 2px; }
+.mvk-track i::after { content: ""; display: block; width: 3px; height: 100%; background: var(--mvk-focus); }
+.mvk-plot { display: grid; grid-template-columns: 4em minmax(0, 1fr); margin-top: .55em; }
+.mvk-plot svg { width: 100%; height: auto; align-self: center; }
+.mvk-scale { display: flex; flex-direction: column; justify-content: space-between; }
+.mvk-switch { gap: .35em; }
+.mvk-switch button {
+  color: inherit; border: 1px solid var(--mvk-rule); background: transparent;
+  padding: .36em .78em; border-radius: 2em; font: inherit; font-size: .88em; cursor: pointer;
+}
+.mvk-switch button[aria-pressed="true"] { background: var(--mvk-tint); border-color: currentColor; font-weight: 550; }
+.mvk-tree { overflow-x: auto; }
+.mvk-children { padding-left: 1.1em; margin-left: .55em; border-left: 1px solid var(--mvk-rule); }
+.mvk-branch { padding-top: .65em; min-width: 10em; }
+.mvk-condition { position: relative; margin-bottom: .35em; font-size: .9em; }
+.mvk-condition::before { position: absolute; content: ""; right: 100%; margin-right: .25em; width: 1em; top: .75em; border-top: 1px solid var(--mvk-rule); }
+.mvk-tree summary, .mvk-leaf, .mvk-tree > strong { display: block; border-radius: .6em; padding: .55em .8em; background: var(--mvk-tint); }
+.mvk-tree summary { display: list-item; cursor: pointer; font-weight: 550; }
+.mvk-tree small { margin-top: 1em; }
+.mvk-scroll { overflow-x: auto; margin: .85em 0; }
+.mvk .mvk-scroll table { border-collapse: collapse; width: 100%; margin: 0; table-layout: auto; }
+.mvk .mvk-scroll :is(td,th) { min-width: 10em; text-align: left; padding: .8em; vertical-align: top; border-bottom: 1px solid var(--mvk-rule); }
+.mvk .mvk-scroll th:first-child { min-width: 6em; }
+.mvk .mvk-scroll thead { background: var(--mvk-tint); }

@@ -153,3 +153,64 @@ it("keeps clinical events separate from test series and respects opt-out", () =>
   expect(answer("只给表格", history)).not.toContain("av-clinical");
   expect(answer("ALT 怎么变化？", "日期|ALT（U/L）\n---|---\n2025-01-01 [1]|18\n2025-02-01|15")).toContain("检验趋势");
 });
+
+const course = "治疗阶段|开始日期|结束日期|说明\n---|---|---|---\n";
+const labs = "检验日期|ALT（U/L）|AFP（ng/mL）\n---|---|---\n";
+const path = "临床节点|条件|下一步\n---|---|---\n";
+const options = "治疗方案|适用条件|风险与局限|证据来源\n---|---|---|---\n";
+
+it("draws overlapping inclusive intervals across leap day and keeps evidence", () => {
+  const html = answer("梳理全病程", course + "阶段乙|2024-02-29|2024-03-01|模拟乙\n阶段甲|2024-02-27|2024-02-29|模拟甲 [2]");
+  expect(html).toContain("mvk-course");
+  expect(html.indexOf("阶段甲")).toBeLessThan(html.indexOf("阶段乙"));
+  expect(html).toContain("width:75%");
+  expect(html).toContain('href="#cite-2"');
+});
+
+it.each(["2026-02-29", "2024-01-01", "进行中"])("rejects invalid or unknown ends %s", end => {
+  expect(answer("全病程", course + "阶段甲|2026-02-01|" + end + "|模拟")).toContain("<table");
+});
+
+it("aligns separate scales and breaks only the missing series", () => {
+  const html = answer("联合趋势", labs + "2026-01-01|3|100\n2026-01-02|—|200\n2026-01-05 [1]|5|300");
+  expect(html).toContain("mvk-trends");
+  expect(html.match(/<line /g)).toHaveLength(2);
+  expect(html).toContain('cx="124"');
+  expect(html).toContain('href="#cite-1"');
+  expect(html).toContain("ng/mL");
+});
+
+it.each(["2026-01-02|<3|8", "2026-01-01|3|8", "2025-12-01|4|4", "2026-01-02|3|2mg/L"])(
+  "does not coerce mixed readings or reorder lab dates %s", row => {
+    expect(answer("多指标", labs + "2026-01-01|1|9\n" + row)).toContain("<table");
+  });
+
+it("rejects duplicate markers with different units", () => {
+  expect(answer("联合趋势", labs.replace("AFP", "ALT") + "2026-01-01|1|9\n2026-01-02|1|3")).toContain("<table");
+});
+
+it("renders a hierarchy with no branch selected", () => {
+  const html = answer("临床路径", path + "评估|完整 [1]|复核\n评估|缺失|补充\n复核|完成|记录");
+  expect(html).toContain("mvk-tree");
+  expect(html).toContain("<details");
+  expect(html).toContain('href="#cite-1"');
+});
+
+it.each(["甲|一|乙\n乙|二|甲", "甲|一|乙\n丙|二|丁", "甲|一|乙\n甲|二|丙\n丙|三|乙",
+  "甲|一|乙\n丙|二|丁\n丁|三|丙"])("preserves non-tree pathways %s", rows => {
+  expect(answer("临床路径", path + rows)).toContain("<table");
+});
+
+it("transposes options and preserves citation-only evidence", () => {
+  const md = options + "模拟甲|条件甲|局限甲|[1]\n模拟乙|条件乙|未提供|[2]";
+  const html = answer("比较治疗方案", md);
+  expect(html).toContain("mvk-matrix");
+  expect(html).toContain('href="#cite-2"');
+  expect(html).not.toContain("[citation]");
+  expect(html).toContain("未提供");
+  expect(answer("只给表格", md)).not.toContain("mvk-matrix");
+});
+
+it("leaves an unrelated numeric table alone", () => {
+  expect(answer("比较部门", "日期|预算（元）|支出（元）\n---|---|---\n2024-01-01|2|1\n2024-01-02|3|2")).toContain("<table");
+});

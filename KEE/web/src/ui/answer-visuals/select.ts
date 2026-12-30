@@ -2,6 +2,9 @@
 // shape/unit checks, and an explicit request for plain output wins.
 export function intent(question: string) {
   if (/纯文本|纯文字|仅文字|只用文字|只要文字|仅用文字|只用一句话|不要画|不要生成图|表格形式|表格展示|不要.{0,3}(?:图|可视化)|不用画|无需.{0,2}图|(?:用|以|给|成|要|仅|只|输出|显示|生成|提供).{0,3}表格|plain text|no charts?|\btable\b/i.test(question)) return "plain";
+  if (/临床路径|诊疗路径|临床决策|指南.*分支|clinical pathway|clinical decision/i.test(question)) return "pathway";
+  if (/治疗方案|疗法对比|治疗方式|treatment options|compare therapies/i.test(question)) return "options";
+  if (/多指标|联合趋势|检验指标|化验指标|lab trends|multiple biomarkers/i.test(question)) return "labs";
   if (/架构|拓扑|模块关系|调用关系|数据流向|architecture|topology/i.test(question)) return "architecture";
   if (/分支|决策树|不同情况|如果.*否则|通过.*驳回|通过.*不通过|分流|branch|decision tree/i.test(question)) return "branch";
   if (/折线|走势|趋势|变化|按月|逐月|近.{0,5}次|trend|over time|line chart/i.test(question)) return "line";

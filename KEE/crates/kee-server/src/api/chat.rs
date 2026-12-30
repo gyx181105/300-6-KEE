@@ -701,6 +701,21 @@ const PRESENTATION: &str = "\nChoose the clearest answer from the user's intent 
       Lab review: 检验项目 | 结果 | 单位 | 参考区间 (Test | Result | Unit | Reference range). \
       Preserve exact reported values, qualifiers, units and intervals. Never supply a missing \
       reference interval, combine patients or infer diagnoses. Use prose for missing context.\n\
+    For the following clinical questions prefer these specialized tables when supported. \
+    Keep one patient per table. Use only supplied or retrieved evidence. Never invent a \
+    date, measurement, treatment, branch, indication or outcome to complete a chart.\n\
+    - Care episodes with documented intervals or overlapping treatments: 治疗阶段 | 开始日期 | \
+      结束日期 | 说明 (Treatment | Start | End | Details). Use ISO YYYY-MM-DD. Keep unknown \
+      or ongoing periods explicit, never substitute today's date. Cite in Details.\n\
+    - Joint lab trends: 检验日期 (Lab date) then 2-6 marker columns with reported units in \
+      parentheses. One row per ascending ISO date. Preserve qualifiers; mark missing as —. \
+      Never combine different units in one column. Cite in date cells.\n\
+    - Guideline decision paths: 临床节点 | 条件 | 下一步 (Clinical node | Condition | Next). \
+      Repeat exact source node names, cite in conditions. Preserve exceptions and loops. \
+      Present documented paths only, do not select a patient's branch.\n\
+    - Comparing treatments: 治疗方案 | 适用条件 | 风险与局限 | 证据来源 (Treatment | Indications | \
+      Risks and limitations | Evidence). One option per row. Mark unknowns explicitly. \
+      Preserve evidence quality and citations. Do not rank treatments.\n\
     Use headers in the answer language. Keep citations in event, action, relation, date or \
     category cells. Preserve the evidence rules above.";
 

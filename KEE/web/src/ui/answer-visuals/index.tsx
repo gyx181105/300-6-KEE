@@ -1,5 +1,6 @@
 import { Children, createContext, useContext, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 import "./visuals.css";
+import { clinicalView } from "./clinical";
 import { advanced, medical } from "./advanced";
 
 import { type Intent, intent, selectVisual } from "./select";
@@ -64,13 +65,20 @@ export function AnswerTable(props: ComponentProps<"table">) {
   if (hint !== "plain") {
     const headers = parts(parts(parts(props.children, "thead")[0], "tr")[0], "th");
     const body = parts(parts(props.children, "tbody")[0], "tr");
-    if (headers.length >= 2 && headers.length <= 4 && body.length && body.length <= 30) {
+    if (headers.length >= 2 && headers.length <= 7 && body.length && body.length <= 30) {
       const rows = body.map(row => parts(row, "td"));
       const head = headers.map(node => plain(node, true));
-      const text = rows.map(row => row.map(node => plain(node, true)));
+      const text = rows.map(row => row.map((node, i) => {
+        const value = plain(node, true);
+        // A source column may consist entirely of clickable citation marks.
+        if (!value && /证据|来源|出处|evidence|source/i.test(head[i]) &&
+            Children.toArray(node).some(c => isValidElement<{ href?: string }>(c) &&
+              c.props.href?.startsWith("#cite-"))) return "[citation]";
+        return value;
+      }));
       const valid = (v: string) => !!v && !v.includes("�");
       if (head.every(valid) && text.every(row => row.length === head.length && row.every(valid))) {
-        const extra = advanced(hint, head, text, rows);
+        const extra = clinicalView(hint, head, text, rows) ?? advanced(hint, head, text, rows);
         if (extra) return <Frame title={extra.title} zh={extra.zh} source={<table {...props} />}>
           {extra.view}
         </Frame>;
