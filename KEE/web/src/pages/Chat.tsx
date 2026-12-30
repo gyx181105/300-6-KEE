@@ -4,6 +4,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { VisualQuestion } from "../ui/answer-visuals";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
@@ -876,6 +877,7 @@ export function Chat() {
                   <TurnView
                     key={i}
                     turn={t}
+                    question={shown[i - 1]?.role === "user" ? shown[i - 1].content : ""}
                     live={streaming && i === shown.length - 1}
                     onRetry={
                       !streaming && i === shown.length - 1 && t.role === "assistant" && retryAt >= 0
@@ -1046,11 +1048,13 @@ function Thinking({ step }: { step?: ChatStep }) {
 }
 
 function TurnView({
+  question = "",
   turn,
   live,
   onRetry,
 }: {
   turn: Turn;
+  question?: string;
   live?: boolean;
   /** 这是出错的最后一轮、它的问题存着 id 时才有：重答那一问（#936） */
   onRetry?: () => void;
@@ -1083,27 +1087,29 @@ function TurnView({
             读起来就成了「先查七次再一口气说完」——那不是它做的事，而且相邻两次
             调用之间那句「我先看看这一个」失去了它解释的对象。
             同一轮里的多次调用共享一个位置，于是自然并成一组——一组就是一轮 */}
-        {segments(turn).map((seg, i) =>
-          seg.kind === "steps" ? (
-            <div
-              key={i}
-              className="my-3 space-y-1 border-l border-line-strong pl-3"
-            >
-              {seg.steps.map((s, j) => (
-                <StepRow key={j} step={s} kbId={kbId} />
-              ))}
-            </div>
-          ) : (
-            /* react-markdown 承载渲染（皮肤全归 u-chat-prose 设计系统），
-               流式中经 remend 修补未闭合语法（粗体/围栏/链接），
-               rehype-highlight 做代码高亮——成熟件组装，观感自持。
-               **只有还在长的那一段需要 remend**：先前的段落已经收尾了 */
-            <Segment
-              key={i}
-              text={live && seg.last ? remend(seg.text) : seg.text}
-            />
-          ),
-        )}
+        <VisualQuestion question={question}>
+          {segments(turn).map((seg, i) =>
+            seg.kind === "steps" ? (
+              <div
+                key={i}
+                className="my-3 space-y-1 border-l border-line-strong pl-3"
+              >
+                {seg.steps.map((s, j) => (
+                  <StepRow key={j} step={s} kbId={kbId} />
+                ))}
+              </div>
+            ) : (
+              /* react-markdown 承载渲染（皮肤全归 u-chat-prose 设计系统），
+                 流式中经 remend 修补未闭合语法（粗体/围栏/链接），
+                 rehype-highlight 做代码高亮——成熟件组装，观感自持。
+                 **只有还在长的那一段需要 remend**：先前的段落已经收尾了 */
+              <Segment
+                key={i}
+                text={live && seg.last ? remend(seg.text) : seg.text}
+              />
+            ),
+          )}
+        </VisualQuestion>
         {thinking && <Thinking step={lastStep} />}
         {turn.stopped && <div className="text-small text-ink-2">{S.ask.stopped}</div>}
         {turn.error && <div className="text-danger">{turn.error}</div>}

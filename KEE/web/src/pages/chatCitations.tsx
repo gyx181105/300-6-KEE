@@ -12,7 +12,7 @@ import { useKbId } from "../kb";
 import { originLabel } from "../origin";
 import { quoteParam, sourceLead } from "../quotes";
 import { CiteChip, CiteMark, CiteRow, PreviewCard, QuotedText } from "../ui/citation";
-import { AnswerTable } from "../ui/answer-visuals";
+import { AnswerSequence, AnswerTable } from "../ui/answer-visuals";
 import { CodeBlock } from "./chatCopy";
 
 /** 这一轮回答的来源。
@@ -26,6 +26,7 @@ export const SourcesProvider = SourcesCtx.Provider;
 /** 给 react-markdown 的 `components`。**必须是模块级常量**：每次渲染现造一个
  *  对象，react-markdown 认为配置变了，`Segment` 的记忆化就白做了 */
 export const chatMarkdown: Components = {
+  ol: ({ node: _node, ...props }) => <AnswerSequence {...props} />,
   table: ({ node: _node, ...props }) => <AnswerTable {...props} />,
   // `node` 是 react-markdown 递进来的 hast 节点，不是 DOM 属性——落到 <a> 上
   // React 会在控制台里抱怨一次

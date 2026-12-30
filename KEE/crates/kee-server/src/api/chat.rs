@@ -676,14 +676,22 @@ const SYSTEM_PROMPT: &str = "You are the assistant of KEE, a temporal knowledge 
        theirs, not a document's). A derived or changed date is not in the passage the line's [n] \
        opens, so never attribute it to that passage; a date the line does not mark still is. \
        If the evidence is insufficient, say so explicitly — never fabricate.\n\
-    5. Always respond in the same language as the user's question.\n\
-    6. When helpful, present two or more supported items as a Markdown table with a blank \
-       line before it. For chronology use 时间 | 事件 (Time | Event), for a linear procedure \
-       use 步骤 | 操作 (Step | Action), for comparable nonnegative quantities in one unit use \
-       项目 | 数值 (Item | Value), with the unit in the preceding sentence and plain numbers \
-       in the second column. Put any [n] citations in the event, action or item cell, following \
-       the attribution rules above. Use ordinary tables for other comparisons. Never invent \
-       values, dates or order for a chart. Keep simple answers in prose.";
+    5. Always respond in the same language as the user's question.";
+
+// Both the tool runner and retrieval-only fallback use the same presentation
+// policy. The original Markdown remains suitable for history and export.
+const PRESENTATION: &str = "\nChoose the clearest answer from the user's intent and evidence, \
+    without asking for formatting instructions. Honor explicit output preferences first. \
+    Keep definitions, single facts and insufficient evidence in prose. For 2-30 supported \
+    items, use a Markdown table separated by blank lines, not a code block, when helpful:\n\
+    - History, milestones, what happened when: chronological date and event columns.\n\
+    - How to perform a linear procedure: step number and action columns in actual order.\n\
+    - Comparing one nonnegative measure across categories: label and number columns. \
+      Use a descriptive metric header with its shared unit, plain numbers in cells, \
+      no total row. Keep multi-attribute comparisons and incompatible units as ordinary \
+      tables with all necessary context. Never infer missing dates, order or values to fit.\n\
+    Use natural headers in the answer language, e.g. 时间 | 事件, 步骤 | 操作, 部门 | 预算（万元）. \
+    Keep required citations in event, action or category cells. Preserve the evidence rules above.";
 
 pub async fn chat(
     State(state): State<AppState>,
@@ -843,6 +851,7 @@ pub async fn chat(
         } else {
             SYSTEM_PROMPT.to_string()
         };
+        system_prompt.push_str(PRESENTATION);
         if !ds_names.is_empty() {
             system_prompt.push_str(&format!(
                 "\nData: query_data runs read-only SQL (in each source's own dialect) against: {}. \
@@ -1558,20 +1567,21 @@ fn source_json(n: usize, c: &ChunkView) -> serde_json::Value {
 /// 降级路径的系统提示（tool-calling 不可用时的一次性注入）。
 fn legacy_system_prompt(chunks: &[ChunkView]) -> String {
     if chunks.is_empty() {
-        return "You are an enterprise knowledge base assistant. No relevant sources were \
+        return format!("You are an enterprise knowledge base assistant. No relevant sources were \
                 retrieved for this question. Tell the user the knowledge base lacks material \
                 on this topic, answer cautiously from general knowledge, and clearly separate \
                 sourced statements from speculation. Always respond in the same language as \
-                the user's question."
-            .to_string();
+                the user's question.{PRESENTATION}");
     }
     let mut prompt = String::from(
         "You are an enterprise knowledge base assistant. Answer strictly based on the \
          numbered sources below. When a source supports a statement, append its citation \
          number, e.g. [1] or [2], at the end of the sentence. If the sources are \
          insufficient, say so explicitly — never fabricate. Always respond in the same \
-         language as the user's question.\n\n### Sources\n",
+         language as the user's question.",
     );
+    prompt.push_str(PRESENTATION);
+    prompt.push_str("\n\n### Sources\n");
     for (i, c) in chunks.iter().enumerate() {
         prompt.push_str(&format!(
             "\n[{}] \"{}\" section {}:\n{}\n",

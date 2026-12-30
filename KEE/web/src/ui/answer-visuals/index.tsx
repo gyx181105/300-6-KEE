@@ -1,14 +1,25 @@
-import { Children, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
+import { Children, createContext, useContext, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 import "./visuals.css";
 
-type Kind = "timeline" | "steps" | "bars";
+import { type Intent, intent, selectVisual } from "./select";
+
+const Question = createContext<Intent>("auto");
+
+export function VisualQuestion({ question, children }: { question: string; children: ReactNode }) {
+  return <Question.Provider value={intent(question)}>{children}</Question.Provider>;
+}
 type Pair = [ReactNode, ReactNode];
 
-const formats = new Map<string, Kind>([
-  ["时间|事件", "timeline"], ["日期|事件", "timeline"], ["time|event", "timeline"], ["date|event", "timeline"],
-  ["步骤|操作", "steps"], ["step|action", "steps"],
-  ["项目|数值", "bars"], ["item|value", "bars"],
-]);
+// Inspect only text and inline emphasis. Opaque content must never become
+// a number just because it has numeric children (links, code, etc.).
+function plain(node: ReactNode): string {
+  return Children.toArray(node).map(child => {
+    if (typeof child === "string") return child;
+    if (isValidElement<{ children?: ReactNode }>(child) &&
+        (child.type === "strong" || child.type === "em")) return plain(child.props.children);
+    return "�";
+  }).join("").trim();
+}
 
 // Read only native table structure. Leave formatted cells (especially citation
 // components that subscribe to the host's context) intact, never stringify them.
@@ -23,49 +34,65 @@ function pair(row: ReactNode, tag: string): Pair | undefined {
   if (cells.length === 2 && cells.every(c => c != null && c !== "")) return [cells[0], cells[1]];
 }
 
-function readTable(children: ReactNode) {
+function readTable(children: ReactNode, hint: Intent) {
   const header = pair(parts(parts(children, "thead")[0], "tr")[0], "th");
-  if (!header || !header.every(c => typeof c === "string")) return;
-  const key = header.map(c => String(c).trim().toLowerCase()).join("|");
-  const kind = formats.get(key);
-  if (!kind) return;
+  if (!header || hint === "plain") return;
+  const [left, right] = header.map(plain);
   const body = parts(parts(children, "tbody")[0], "tr");
   if (body.length < 2 || body.length > 30) return;
   const rows: Pair[] = [];
-  const values: number[] = [];
   for (const tr of body) {
     const cells = pair(tr, "td");
     if (!cells) return;
-    if (kind === "bars") {
-      const raw = cells[1];
-      if (typeof raw !== "string" || !/^\d+(?:\.\d+)?$/.test(raw) ||
-          !Number.isFinite(Number(raw)) || Number(raw) > Number.MAX_SAFE_INTEGER) return;
-      values.push(Number(raw));
-    }
     rows.push(cells);
   }
-  return { kind, rows, values, zh: /[\u4e00-\u9fff]/.test(key) };
+  const visual = selectVisual(hint, left, right, rows.map(r => plain(r[0])), rows.map(r => plain(r[1])));
+  if (!visual) return;
+  const zh = /[\u4e00-\u9fff]/.test(left + right);
+  return { ...visual, rows, zh, right };
 }
 
 /** Drop-in table renderer for react-markdown + remark-gfm. No KEE imports. */
 export function AnswerTable(props: ComponentProps<"table">) {
-  const [original, setOriginal] = useState(false);
-  const data = readTable(props.children);
+  const data = readTable(props.children, useContext(Question));
   if (!data) return <table {...props} />;
+  return <Panel data={data}><table {...props} /></Panel>;
+}
+
+// An ordered answer to a procedure question is already structured. Preserve
+// the original start number, nested markup and citations when switching back.
+export function AnswerSequence(props: ComponentProps<"ol">) {
+  const hint = useContext(Question);
+  const items = parts(props.children, "li");
+  const list = <ol {...props} />;
+  if (hint !== "steps" || items.length < 2 || items.length > 30 ||
+      props.reversed || props.type || props.className || items.some(item => !item)) return list;
+  const rows: Pair[] = items.map((item, i) => [String((props.start ?? 1) + i), item]);
+  const zh = items.some(item => /[\u4e00-\u9fff]/.test(plain(item)));
+  return <Panel data={{ kind: "steps", rows, values: [], zh, right: "" }} sequence>{list}</Panel>;
+}
+
+function Panel({ data, children, sequence }: {
+  data: NonNullable<ReturnType<typeof readTable>>;
+  children: ReactNode;
+  sequence?: boolean;
+}) {
+  const [original, setOriginal] = useState(false);
   const { kind, rows, values, zh } = data;
-  const title = zh
+  const title = kind === "bars" && !/^(数值|value)$/i.test(data.right) ? data.right : zh
     ? { timeline: "时间轴", steps: "操作步骤", bars: "数值对比" }[kind]
     : { timeline: "Timeline", steps: "Steps", bars: "Comparison" }[kind];
+  const sourceLabel = sequence ? (zh ? "查看列表" : "Show list") : (zh ? "查看表格" : "Show table");
   const max = Math.max(0, ...values) || 1;
   return (
     <section className="av-panel" aria-label={title}>
       <div className="av-heading">
         <strong>{title}</strong>
         <button type="button" onClick={() => setOriginal(v => !v)}>
-          {original ? (zh ? "查看图示" : "Show visual") : (zh ? "查看表格" : "Show table")}
+          {original ? (zh ? "查看图示" : "Show visual") : sourceLabel}
         </button>
       </div>
-      {original ? <div className="av-scroll"><table {...props} /></div> :
+      {original ? <div className="av-scroll">{children}</div> :
         <div role="list" className={"av-" + kind}>
           {rows.map(([label, content], i) => (
             <div role="listitem" className="av-row" key={i}>
