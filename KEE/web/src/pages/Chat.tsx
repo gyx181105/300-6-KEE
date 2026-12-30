@@ -1087,7 +1087,7 @@ function TurnView({
             读起来就成了「先查七次再一口气说完」——那不是它做的事，而且相邻两次
             调用之间那句「我先看看这一个」失去了它解释的对象。
             同一轮里的多次调用共享一个位置，于是自然并成一组——一组就是一轮 */}
-        <VisualQuestion question={question}>
+        <VisualQuestion question={question} complete={!live && !turn.stopped && !turn.error}>
           {segments(turn).map((seg, i) =>
             seg.kind === "steps" ? (
               <div

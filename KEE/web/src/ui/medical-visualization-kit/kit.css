@@ -38,3 +38,8 @@
 .mvk .mvk-scroll :is(td,th) { min-width: 10em; text-align: left; padding: .8em; vertical-align: top; border-bottom: 1px solid var(--mvk-rule); }
 .mvk .mvk-scroll th:first-child { min-width: 6em; }
 .mvk .mvk-scroll thead { background: var(--mvk-tint); }
+.mvk-curve svg { width: 100%; display: block; margin: .75em auto; }
+.mvk-curve text { font: 13px system-ui, sans-serif; fill: currentColor; }
+.mvk-curve svg g[transform] { cursor: pointer; }
+.mvk-curve input[type="range"] { width: 100%; accent-color: var(--mvk-focus); cursor: pointer; margin-top: .8em; }
+.mvk-readout { background: var(--mvk-tint); border-radius: .6em; padding: .7em; font-size: .9em; }

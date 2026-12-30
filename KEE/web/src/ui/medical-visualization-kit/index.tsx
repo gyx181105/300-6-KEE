@@ -124,3 +124,24 @@ export function TreatmentMatrix({ dimensions, options, zh = true }: Locale & { d
     <small>{zh ? "保留原文顺序，不代表推荐排名。" : "Source order, not a ranking."}</small>
   </div>;
 }
+
+export * from "./statistics";
+export * from "./curves";
+
+export type Medication = { drug: string; label: ReactNode; start: string; end: string; dose: ReactNode; frequency: ReactNode };
+
+export function MedicationTimeline({ records, zh = true }: Locale & { records: Medication[] }) {
+  const [drug, setDrug] = useState("");
+  const drugs = [...new Set(records.map(r => r.drug))];
+  const filter = drugs.includes(drug) ? drug : "";
+  const visible = records.filter(r => !filter || r.drug === filter);
+  return <div className="mvk mvk-medications">
+    <div className="mvk-switch">{["", ...drugs].map(name =>
+      <button type="button" key={name} aria-pressed={filter === name}
+        onClick={() => setDrug(name)}>{name || (zh ? "全部药物" : "All medications")}</button>)}</div>
+    <CourseGantt zh={zh} events={visible.map(r => ({
+      label: r.label, start: r.start, end: r.end, detail: <>{r.dose} · {r.frequency}</>,
+    }))} />
+    <small>{zh ? "仅展示记录中的用药区间，不推断实际服药或调整方案。" : "Recorded periods only. Adherence is unknown."}</small>
+  </div>;
+}

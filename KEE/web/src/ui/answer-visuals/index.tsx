@@ -1,5 +1,6 @@
 import { Children, createContext, useContext, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 import "./visuals.css";
+import { clinicalSeries, seriesTable } from "./clinicalSeries";
 import { clinicalView } from "./clinical";
 import { advanced, medical } from "./advanced";
 
@@ -7,8 +8,14 @@ import { type Intent, intent, selectVisual } from "./select";
 
 const Question = createContext<Intent>("auto");
 
-export function VisualQuestion({ question, children }: { question: string; children: ReactNode }) {
-  return <Question.Provider value={intent(question)}>{children}</Question.Provider>;
+const Complete = createContext(true);
+
+export function VisualQuestion({ question, children, complete = true }: {
+  question: string; children: ReactNode; complete?: boolean;
+}) {
+  return <Question.Provider value={intent(question)}>
+    <Complete.Provider value={complete}>{children}</Complete.Provider>
+  </Question.Provider>;
 }
 type Pair = [ReactNode, ReactNode];
 
@@ -62,12 +69,15 @@ function readTable(children: ReactNode, hint: Intent) {
 /** Drop-in table renderer for react-markdown + remark-gfm. No KEE imports. */
 export function AnswerTable(props: ComponentProps<"table">) {
   const hint = useContext(Question);
+  const complete = useContext(Complete);
   if (hint !== "plain") {
     const headers = parts(parts(parts(props.children, "thead")[0], "tr")[0], "th");
     const body = parts(parts(props.children, "tbody")[0], "tr");
-    if (headers.length >= 2 && headers.length <= 7 && body.length && body.length <= 30) {
+    const head = headers.map(node => plain(node, true));
+    const series = seriesTable(hint, head);
+    if (series && (!complete || !body.length || body.length > 500 || head.length > 8)) return <table {...props} />;
+    if (head.length >= 2 && body.length && (series || (head.length <= 7 && body.length <= 30))) {
       const rows = body.map(row => parts(row, "td"));
-      const head = headers.map(node => plain(node, true));
       const text = rows.map(row => row.map((node, i) => {
         const value = plain(node, true);
         // A source column may consist entirely of clickable citation marks.
@@ -78,16 +88,42 @@ export function AnswerTable(props: ComponentProps<"table">) {
       }));
       const valid = (v: string) => !!v && !v.includes("�");
       if (head.every(valid) && text.every(row => row.length === head.length && row.every(valid))) {
+        if (series) {
+          const chart = clinicalSeries(hint, head, text, rows);
+          if (!chart) return <table {...props} />;
+          return <Frame title={chart.title} zh={chart.zh} source={<table {...props} />}>
+            {chart.view}
+            <SeriesSources rows={rows} zh={chart.zh} />
+          </Frame>;
+        }
         const extra = clinicalView(hint, head, text, rows) ?? advanced(hint, head, text, rows);
         if (extra) return <Frame title={extra.title} zh={extra.zh} source={<table {...props} />}>
           {extra.view}
         </Frame>;
       }
     }
+    if (series) return <table {...props} />;
   }
   const data = readTable(props.children, hint);
   if (!data) return <table {...props} />;
   return <Panel data={data}><table {...props} /></Panel>;
+}
+
+// Aggregating rows must not discard the clickable evidence behind them.
+function SeriesSources({ rows, zh }: { rows: ReactNode[][]; zh: boolean }) {
+  const citations = new Map<string, ReactNode>();
+  function collect(node: ReactNode) {
+    Children.forEach(node, child => {
+      if (!isValidElement<{ href?: string; children?: ReactNode }>(child)) return;
+      const { href, children } = child.props;
+      if (href?.startsWith("#cite-")) citations.set(href, child);
+      else collect(children);
+    });
+  }
+  rows.forEach(row => row.forEach(collect));
+  return citations.size ? <small>{zh ? "数据来源 " : "Sources "}
+    {Array.from(citations, ([key, child]) => <span key={key}>{child}</span>)}
+  </small> : null;
 }
 
 // An ordered answer to a procedure question is already structured. Preserve

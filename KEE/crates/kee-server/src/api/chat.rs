@@ -716,6 +716,24 @@ const PRESENTATION: &str = "\nChoose the clearest answer from the user's intent 
     - Comparing treatments: 治疗方案 | 适用条件 | 风险与局限 | 证据来源 (Treatment | Indications | \
       Risks and limitations | Evidence). One option per row. Mark unknowns explicitly. \
       Preserve evidence quality and citations. Do not rank treatments.\n\
+    For the following charts use exact documented data only. Do not invent inputs, \
+    estimate points from a summary, truncate cohorts or generate predictions. Keep all \
+    qualifiers, sources and units. If the required inputs are missing, explain what is \
+    missing in prose. Never include personal identifiers.\n\
+    - Medication history: 药物 | 开始日期 | 结束日期 | 剂量 | 频次 (Drug | Start | End | Dose | \
+      Frequency). ISO dates, separate rows for dose changes, preserve ongoing status.\n\
+    - Kaplan-Meier, one complete closed cohort with right censoring: 随访时间(月) | 事件 \
+      (Follow-up time (months) | Event), using the actual time unit. Preserve one row per \
+      subject including ties, 1=event, 0=right censored. If supplied aggregated counts use \
+      随访时间(月) | 在险人数 | 事件数 | 删失数 (Follow-up time (months) | At risk | Events | Censored).\n\
+    - Binary ROC: 真实标签 | 预测分数 (Label | Score), one row per observation, 1 positive, \
+      larger score more positive; or complete ordered FPR | TPR pairs in [0,1] including \
+      endpoints. No reconstruction from AUC. For both curves use a single complete table \
+      only, never a sample of the cohort. The UI computes the curves locally.\n\
+    - Forecast fan: only supplied model quantiles for one measure, one unit. Use \
+      预测步 (Forecast step) or 预测日期 (Forecast date) then ascending symmetric percentile \
+      columns around P50, e.g. P05 | P10 | P50 | P90 | P95. Name the predicted metric and \
+      unit in the first header. Never derive quantiles from point estimates or observations.\n\
     Use headers in the answer language. Keep citations in event, action, relation, date or \
     category cells. Preserve the evidence rules above.";
 

@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { expect, it } from "vitest";
 import { rehypeCitations } from "./citations";
+import { kaplanMeier, riskTable, rocArea, rocFromScores } from "./ui/medical-visualization-kit";
 import { AnswerSequence, AnswerTable, VisualQuestion } from "./ui/answer-visuals";
 
 function render(header: string, rows: string) {
@@ -40,9 +41,9 @@ it("keeps ordinary comparisons, single rows and oversized tables", () => {
   expect(render("步骤|操作", "1|提交\n".repeat(31))).toContain("<table");
 });
 
-function answer(question: string, markdown: string) {
+function answer(question: string, markdown: string, complete = true) {
   return renderToStaticMarkup(
-    <VisualQuestion question={question}>
+    <VisualQuestion question={question} complete={complete}>
       <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCitations]} components={{
         table: ({ node: _node, ...props }) => <AnswerTable {...props} />,
         ol: ({ node: _node, ...props }) => <AnswerSequence {...props} />,
@@ -213,4 +214,63 @@ it("transposes options and preserves citation-only evidence", () => {
 
 it("leaves an unrelated numeric table alone", () => {
   expect(answer("比较部门", "日期|预算（元）|支出（元）\n---|---|---\n2024-01-01|2|1\n2024-01-02|3|2")).toContain("<table");
+});
+
+const medication = "药物|开始日期|结束日期|剂量|频次\n---|---|---|---|---\n";
+const survival = "随访时间（月）|事件\n---|---\n";
+const roc = "真实标签|预测分数\n---|---\n";
+const fan = "预测步（模拟指标）|P05|P10|P50|P90|P95\n---|---|---|---|---|---\n";
+
+it("keeps distinct doses and source links on a medication timeline", () => {
+  const html = answer("梳理用药史", medication + "模拟甲 [1]|2025-01-01|2025-01-03|剂量甲|每日\n模拟甲|2025-01-04|2025-01-08|剂量乙|每日");
+  expect(html).toContain("mvk-medications");
+  expect(html).toContain("剂量乙");
+  expect(html).toContain('href="#cite-1"');
+  expect(answer("用药史", medication + "模拟乙|2025-01-03|至今|未知|未知")).toContain("<table");
+});
+
+it("handles tied events before censoring and sorts complete follow-up records", () => {
+  const rows = riskTable([{ time: 5, event: 1 }, { time: 2, event: 0 }, { time: 2, event: 1 }, { time: 7, event: 0 }])!;
+  expect(kaplanMeier(rows)?.map(p => p.survival)).toEqual([0.75, 0.375, 0.375]);
+  const html = answer("生存分析", survival + "5|1\n2|0\n2|1\n7 [2]|0");
+  expect(html).toContain("mvk-km");
+  expect(html).toContain("37.5%");
+  expect(html).toContain('href="#cite-2"');
+  expect(answer("生存分析", "随访时间(月)|在险人数|事件数|删失数\n---|---|---|---\n2|4|1|1\n5|2|1|0")).toContain("37.5%");
+});
+
+it("computes AUC from tied scores and explicit ROC coordinates", () => {
+  expect(rocArea(rocFromScores([{ label: 1, score: .2 }, { label: 0, score: .2 }])!)).toBe(.5);
+  expect(answer("ROC", roc + "1|0.9\n0|0.7\n1|0.4\n0|0.1")).toContain("AUC 0.7500");
+  expect(answer("ROC", "FPR|TPR\n---|---\n0|0\n0.25|0.75\n1|1")).toContain("AUC 0.7500");
+});
+
+it("draws supplied nested intervals and the median, with no inferred bounds", () => {
+  const html = answer("预测轨迹", fan + "1|1|2|3|4|5\n3|0|1|4|5|7");
+  expect(html.match(/<polygon/g)).toHaveLength(2);
+  expect(html).toContain("P50 4");
+  expect(answer("预测轨迹", "预测日期|P10|P50|P90\n---|---|---|---\n2025-01-01|0|1|2\n2025-01-03|0|1|2")).toContain("mvk-fan");
+});
+
+it.each([
+  survival + "1|2\n3|0", survival + "1|1\n-3|0",
+  "随访时间(月)|在险人数|事件数|删失数\n---|---|---|---\n2|4|1|1\n5|4|1|0",
+  roc + "1|0.9\n1|0.1", roc + "2|0.9\n0|0.1",
+  "FPR|TPR\n---|---\n0|0\n0.25|0.75",
+  "FPR|TPR\n---|---\n0|0\n0.3|0.9\n0.5|0.4\n1|1",
+  "真实标签|预测概率\n---|---\n1|3\n0|0.2",
+  fan + "1|1|3|2|4|5\n2|1|2|3|4|5",
+  fan + "1|1|2|3|4|5\n1|1|2|3|4|5",
+  fan.replace("P95", "P99") + "1|1|2|3|4|5\n2|1|2|3|4|5",
+  "预测步|P50\n---|---\n1|3\n2|5",
+])("leaves invalid statistical data as a table: %s", md => {
+  expect(answer("分析资料", md)).toContain("<table");
+});
+
+it("waits for complete answers, respects opt-out and never silently cuts a cohort", () => {
+  const md = roc + "1|1\n0|0";
+  expect(answer("ROC", md, false)).toContain("<table");
+  expect(answer("只要表格", md)).toContain("<table");
+  expect(answer("ROC", roc + "1|1\n0|0\n".repeat(20))).toContain("mvk-roc");
+  expect(answer("ROC", roc + "1|1\n0|0\n".repeat(251))).toContain("<table");
 });
