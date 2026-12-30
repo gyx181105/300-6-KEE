@@ -1,3 +1,4 @@
+import { MedicalExtension } from "../extensions/medical/MedicalExtension";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -204,6 +205,7 @@ function Overview({ kbId }: { kbId: string }) {
             </Link>
           </div>
         </header>
+        <MedicalExtension kbId={kbId}/>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {metrics.map(({ label, value, icon: Icon }) => (
             <div key={label} className="rounded-panel border border-line px-4 py-4 min-w-0">

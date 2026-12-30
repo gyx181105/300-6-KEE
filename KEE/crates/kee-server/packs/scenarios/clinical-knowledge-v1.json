@@ -1,0 +1,816 @@
+{
+  "id": "clinical-knowledge-v1",
+  "name": {
+    "zh": "临床医学知识 V1 · 医疗扩展",
+    "en": "Clinical knowledge V1 · Medical extension"
+  },
+  "summary": {
+    "zh": "医学实体、干预事件、结局与循证知识，启用独立审核和分级检索。未附授权码表。",
+    "en": "Clinical events, outcomes and evidence with reviewed retrieval. No licensed code sets."
+  },
+  "classes": [
+    {
+      "key": "disease",
+      "label": {
+        "zh": "疾病",
+        "en": "Disease"
+      },
+      "description": {
+        "zh": "一种疾病、综合征或临床诊断实体，可用标准编码或常用名指称。",
+        "en": "A disease, syndrome or clinical diagnosis that may be named by a common or coded term."
+      }
+    },
+    {
+      "key": "finding",
+      "label": {
+        "zh": "临床表现",
+        "en": "Finding"
+      },
+      "description": {
+        "zh": "症状、体征或其他可观察的临床表现。",
+        "en": "A symptom, sign or other observable clinical finding."
+      }
+    },
+    {
+      "key": "procedure",
+      "label": {
+        "zh": "操作/手术",
+        "en": "Procedure"
+      },
+      "description": {
+        "zh": "诊断或治疗性操作、手术或处置。",
+        "en": "A diagnostic or therapeutic procedure, operation or intervention."
+      }
+    },
+    {
+      "key": "drug",
+      "label": {
+        "zh": "药品",
+        "en": "Drug"
+      },
+      "description": {
+        "zh": "药物、制剂或有效成分，可用通用名或商品名指称。",
+        "en": "A drug, preparation or active substance, named generically or by brand."
+      }
+    },
+    {
+      "key": "observation",
+      "label": {
+        "zh": "检查检验",
+        "en": "Observation"
+      },
+      "description": {
+        "zh": "检验、检查或可量化的观察项目及其结果语境。",
+        "en": "A lab test, exam or quantifiable observation and its result context."
+      }
+    },
+    {
+      "key": "stage",
+      "label": {
+        "zh": "分期",
+        "en": "Disease stage"
+      },
+      "description": {
+        "zh": "原文明确记录的分期，按来源及适用范围区分。",
+        "en": "Explicitly documented disease stage in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "subtype",
+      "label": {
+        "zh": "分型",
+        "en": "Disease subtype"
+      },
+      "description": {
+        "zh": "原文明确记录的分型，按来源及适用范围区分。",
+        "en": "Explicitly documented disease subtype in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "history",
+      "label": {
+        "zh": "病史",
+        "en": "Medical history"
+      },
+      "description": {
+        "zh": "原文明确记录的病史，按来源及适用范围区分。",
+        "en": "Explicitly documented medical history in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "intervention",
+      "label": {
+        "zh": "干预措施",
+        "en": "Intervention"
+      },
+      "description": {
+        "zh": "原文明确记录的干预措施，按来源及适用范围区分。",
+        "en": "Explicitly documented intervention in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "anatomy",
+      "label": {
+        "zh": "解剖部位",
+        "en": "Anatomical site"
+      },
+      "description": {
+        "zh": "原文明确记录的解剖部位，按来源及适用范围区分。",
+        "en": "Explicitly documented anatomical site in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "gene",
+      "label": {
+        "zh": "基因",
+        "en": "Gene"
+      },
+      "description": {
+        "zh": "原文明确记录的基因，按来源及适用范围区分。",
+        "en": "Explicitly documented gene in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "biomarker",
+      "label": {
+        "zh": "生物标志物",
+        "en": "Biomarker"
+      },
+      "description": {
+        "zh": "原文明确记录的生物标志物，按来源及适用范围区分。",
+        "en": "Explicitly documented biomarker in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "clinical_event",
+      "label": {
+        "zh": "临床事件",
+        "en": "Clinical event"
+      },
+      "description": {
+        "zh": "原文明确记录的临床事件，按来源及适用范围区分。",
+        "en": "Explicitly documented clinical event in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "outcome",
+      "label": {
+        "zh": "临床结局",
+        "en": "Clinical outcome"
+      },
+      "description": {
+        "zh": "原文明确记录的临床结局，按来源及适用范围区分。",
+        "en": "Explicitly documented clinical outcome in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "guideline",
+      "label": {
+        "zh": "指南",
+        "en": "Guideline"
+      },
+      "description": {
+        "zh": "原文明确记录的指南，按来源及适用范围区分。",
+        "en": "Explicitly documented guideline in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "recommendation",
+      "label": {
+        "zh": "推荐意见",
+        "en": "Recommendation"
+      },
+      "description": {
+        "zh": "原文明确记录的推荐意见，按来源及适用范围区分。",
+        "en": "Explicitly documented recommendation in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "pathway",
+      "label": {
+        "zh": "临床路径",
+        "en": "Clinical pathway"
+      },
+      "description": {
+        "zh": "原文明确记录的临床路径，按来源及适用范围区分。",
+        "en": "Explicitly documented clinical pathway in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "pathway_task",
+      "label": {
+        "zh": "路径任务",
+        "en": "Pathway task"
+      },
+      "description": {
+        "zh": "原文明确记录的路径任务，按来源及适用范围区分。",
+        "en": "Explicitly documented pathway task in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "terminology",
+      "label": {
+        "zh": "标准术语",
+        "en": "Standard term"
+      },
+      "description": {
+        "zh": "原文明确记录的标准术语，按来源及适用范围区分。",
+        "en": "Explicitly documented standard term in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "evidence_unit",
+      "label": {
+        "zh": "循证知识单元",
+        "en": "Evidence unit"
+      },
+      "description": {
+        "zh": "原文明确记录的循证知识单元，按来源及适用范围区分。",
+        "en": "Explicitly documented evidence unit in its source context."
+      },
+      "parents": []
+    },
+    {
+      "key": "adverse_event",
+      "label": {
+        "zh": "不良事件",
+        "en": "Adverse event"
+      },
+      "description": {
+        "zh": "原文明确记录的不良事件，按来源及适用范围区分。",
+        "en": "Explicitly documented adverse event in its source context."
+      },
+      "parents": [
+        "clinical_event"
+      ]
+    },
+    {
+      "key": "follow_up",
+      "label": {
+        "zh": "随访",
+        "en": "Follow up"
+      },
+      "description": {
+        "zh": "原文明确记录的随访，按来源及适用范围区分。",
+        "en": "Explicitly documented follow up in its source context."
+      },
+      "parents": [
+        "clinical_event"
+      ]
+    }
+  ],
+  "attributes": [
+    {
+      "key": "evidence_grade",
+      "label": {
+        "zh": "循证等级",
+        "en": "Evidence grade"
+      },
+      "description": {
+        "zh": "原文明确记录的循证等级，按来源及适用范围区分。",
+        "en": "Explicitly documented evidence grade in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "authority_level",
+      "label": {
+        "zh": "来源级别",
+        "en": "Source authority"
+      },
+      "description": {
+        "zh": "原文明确记录的来源级别，按来源及适用范围区分。",
+        "en": "Explicitly documented source authority in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "grading_system",
+      "label": {
+        "zh": "分级体系",
+        "en": "Grading system"
+      },
+      "description": {
+        "zh": "原文明确记录的分级体系，按来源及适用范围区分。",
+        "en": "Explicitly documented grading system in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "recommendation_strength",
+      "label": {
+        "zh": "推荐强度",
+        "en": "Recommendation strength"
+      },
+      "description": {
+        "zh": "原文明确记录的推荐强度，按来源及适用范围区分。",
+        "en": "Explicitly documented recommendation strength in its source context."
+      },
+      "host": "recommendation",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "source_version",
+      "label": {
+        "zh": "来源版本",
+        "en": "Source version"
+      },
+      "description": {
+        "zh": "原文明确记录的来源版本，按来源及适用范围区分。",
+        "en": "Explicitly documented source version in its source context."
+      },
+      "host": "guideline",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "event_date",
+      "label": {
+        "zh": "事件日期",
+        "en": "Event date"
+      },
+      "description": {
+        "zh": "原文明确记录的事件日期，按来源及适用范围区分。",
+        "en": "Explicitly documented event date in its source context."
+      },
+      "host": "clinical_event",
+      "datatype": "date",
+      "functional": false
+    },
+    {
+      "key": "effective_from",
+      "label": {
+        "zh": "生效日期",
+        "en": "Effective from"
+      },
+      "description": {
+        "zh": "原文明确记录的生效日期，按来源及适用范围区分。",
+        "en": "Explicitly documented effective from in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "date",
+      "functional": false
+    },
+    {
+      "key": "effective_until",
+      "label": {
+        "zh": "失效日期",
+        "en": "Effective until"
+      },
+      "description": {
+        "zh": "原文明确记录的失效日期，按来源及适用范围区分。",
+        "en": "Explicitly documented effective until in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "date",
+      "functional": false
+    },
+    {
+      "key": "population",
+      "label": {
+        "zh": "适用人群",
+        "en": "Population"
+      },
+      "description": {
+        "zh": "原文明确记录的适用人群，按来源及适用范围区分。",
+        "en": "Explicitly documented population in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "department",
+      "label": {
+        "zh": "适用科室",
+        "en": "Department"
+      },
+      "description": {
+        "zh": "原文明确记录的适用科室，按来源及适用范围区分。",
+        "en": "Explicitly documented department in its source context."
+      },
+      "host": "evidence_unit",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "standard_code",
+      "label": {
+        "zh": "标准编码",
+        "en": "Concept code"
+      },
+      "description": {
+        "zh": "原文明确记录的标准编码，按来源及适用范围区分。",
+        "en": "Explicitly documented concept code in its source context."
+      },
+      "host": "terminology",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "code_system",
+      "label": {
+        "zh": "编码体系",
+        "en": "Code system"
+      },
+      "description": {
+        "zh": "原文明确记录的编码体系，按来源及适用范围区分。",
+        "en": "Explicitly documented code system in its source context."
+      },
+      "host": "terminology",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "dose_text",
+      "label": {
+        "zh": "剂量原文",
+        "en": "Dose text"
+      },
+      "description": {
+        "zh": "原文明确记录的剂量原文，按来源及适用范围区分。",
+        "en": "Explicitly documented dose text in its source context."
+      },
+      "host": "drug",
+      "datatype": "text",
+      "functional": false
+    },
+    {
+      "key": "reference_range",
+      "label": {
+        "zh": "参考范围",
+        "en": "Reference range"
+      },
+      "description": {
+        "zh": "原文明确记录的参考范围，按来源及适用范围区分。",
+        "en": "Explicitly documented reference range in its source context."
+      },
+      "host": "observation",
+      "datatype": "text",
+      "functional": false
+    }
+  ],
+  "relations": [
+    {
+      "key": "presents_with",
+      "label": {
+        "zh": "表现为",
+        "en": "Presents with"
+      },
+      "description": {
+        "zh": "主语疾病通常或可表现为宾语临床表现：「肺炎表现为咳嗽」「糖尿病表现为多饮」。方向：疾病 → 表现。",
+        "en": "The subject disease typically or possibly presents with the object finding: pneumonia presents with cough. Direction: disease → finding."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "finding"
+      ],
+      "temporal": "state"
+    },
+    {
+      "key": "treated_with",
+      "label": {
+        "zh": "治疗用药",
+        "en": "Treated with"
+      },
+      "description": {
+        "zh": "主语疾病可用宾语药品治疗：「2 型糖尿病用二甲双胍」。方向：疾病 → 药品。",
+        "en": "The subject disease may be treated with the object drug: type 2 diabetes treated with metformin. Direction: disease → drug."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "drug"
+      ],
+      "temporal": "state"
+    },
+    {
+      "key": "indicated_by",
+      "label": {
+        "zh": "检查提示",
+        "en": "Indicated by"
+      },
+      "description": {
+        "zh": "宾语检查检验结果可提示或支持主语疾病：「胸部 CT 提示肺炎」。方向：疾病 → 检查检验。",
+        "en": "The object observation may indicate or support the subject disease: chest CT indicates pneumonia. Direction: disease → observation."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "observation"
+      ],
+      "temporal": "state"
+    },
+    {
+      "key": "managed_by_procedure",
+      "label": {
+        "zh": "手术/操作处理",
+        "en": "Managed by procedure"
+      },
+      "description": {
+        "zh": "主语疾病可通过宾语操作或手术处理：「阑尾炎行阑尾切除术」。方向：疾病 → 操作。",
+        "en": "The subject disease may be managed by the object procedure: appendicitis managed by appendectomy. Direction: disease → procedure."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "procedure"
+      ],
+      "temporal": "event"
+    },
+    {
+      "key": "has_stage",
+      "label": {
+        "zh": "具有分期",
+        "en": "Has stage"
+      },
+      "description": {
+        "zh": "原文明确记录的具有分期，按来源及适用范围区分。",
+        "en": "Explicitly documented has stage in its source context."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "stage"
+      ]
+    },
+    {
+      "key": "has_subtype",
+      "label": {
+        "zh": "具有分型",
+        "en": "Has subtype"
+      },
+      "description": {
+        "zh": "原文明确记录的具有分型，按来源及适用范围区分。",
+        "en": "Explicitly documented has subtype in its source context."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "subtype"
+      ]
+    },
+    {
+      "key": "has_site",
+      "label": {
+        "zh": "涉及部位",
+        "en": "Has site"
+      },
+      "description": {
+        "zh": "原文明确记录的涉及部位，按来源及适用范围区分。",
+        "en": "Explicitly documented has site in its source context."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "anatomy"
+      ]
+    },
+    {
+      "key": "has_marker",
+      "label": {
+        "zh": "关联标志物",
+        "en": "Has marker"
+      },
+      "description": {
+        "zh": "原文明确记录的关联标志物，按来源及适用范围区分。",
+        "en": "Explicitly documented has marker in its source context."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "biomarker"
+      ]
+    },
+    {
+      "key": "has_gene",
+      "label": {
+        "zh": "关联基因",
+        "en": "Associated gene"
+      },
+      "description": {
+        "zh": "原文明确记录的关联基因，按来源及适用范围区分。",
+        "en": "Explicitly documented associated gene in its source context."
+      },
+      "domains": [
+        "biomarker"
+      ],
+      "ranges": [
+        "gene"
+      ]
+    },
+    {
+      "key": "has_intervention",
+      "label": {
+        "zh": "实施干预",
+        "en": "Intervention recorded"
+      },
+      "description": {
+        "zh": "原文明确记录的实施干预，按来源及适用范围区分。",
+        "en": "Explicitly documented intervention recorded in its source context."
+      },
+      "domains": [
+        "clinical_event"
+      ],
+      "ranges": [
+        "intervention"
+      ]
+    },
+    {
+      "key": "has_outcome",
+      "label": {
+        "zh": "记录结局",
+        "en": "Recorded outcome"
+      },
+      "description": {
+        "zh": "原文明确记录的记录结局，按来源及适用范围区分。",
+        "en": "Explicitly documented recorded outcome in its source context."
+      },
+      "domains": [
+        "clinical_event"
+      ],
+      "ranges": [
+        "outcome"
+      ]
+    },
+    {
+      "key": "has_adverse_event",
+      "label": {
+        "zh": "记录不良事件",
+        "en": "Adverse event recorded"
+      },
+      "description": {
+        "zh": "原文明确记录的记录不良事件，按来源及适用范围区分。",
+        "en": "Explicitly documented adverse event recorded in its source context."
+      },
+      "domains": [
+        "intervention"
+      ],
+      "ranges": [
+        "adverse_event"
+      ]
+    },
+    {
+      "key": "has_task",
+      "label": {
+        "zh": "包含任务",
+        "en": "Includes task"
+      },
+      "description": {
+        "zh": "原文明确记录的包含任务，按来源及适用范围区分。",
+        "en": "Explicitly documented includes task in its source context."
+      },
+      "domains": [
+        "pathway"
+      ],
+      "ranges": [
+        "pathway_task"
+      ]
+    },
+    {
+      "key": "has_recommendation",
+      "label": {
+        "zh": "提出推荐",
+        "en": "Contains recommendation"
+      },
+      "description": {
+        "zh": "原文明确记录的提出推荐，按来源及适用范围区分。",
+        "en": "Explicitly documented contains recommendation in its source context."
+      },
+      "domains": [
+        "guideline"
+      ],
+      "ranges": [
+        "recommendation"
+      ]
+    },
+    {
+      "key": "supported_by",
+      "label": {
+        "zh": "依据",
+        "en": "Supported by"
+      },
+      "description": {
+        "zh": "原文明确记录的依据，按来源及适用范围区分。",
+        "en": "Explicitly documented supported by in its source context."
+      },
+      "domains": [
+        "recommendation"
+      ],
+      "ranges": [
+        "evidence_unit"
+      ]
+    },
+    {
+      "key": "maps_to_term",
+      "label": {
+        "zh": "标准术语映射",
+        "en": "Standard term mapping"
+      },
+      "description": {
+        "zh": "原文明确记录的标准术语映射，按来源及适用范围区分。",
+        "en": "Explicitly documented standard term mapping in its source context."
+      },
+      "domains": [
+        "disease"
+      ],
+      "ranges": [
+        "terminology"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "question": {
+        "zh": "某疾病通常表现为哪些症状或体征？",
+        "en": "What findings does a disease typically present with?"
+      },
+      "needs": {
+        "classes": [
+          "disease",
+          "finding"
+        ],
+        "properties": [
+          "presents_with"
+        ]
+      }
+    },
+    {
+      "question": {
+        "zh": "某疾病常用哪些药品治疗？",
+        "en": "Which drugs are commonly used to treat a disease?"
+      },
+      "needs": {
+        "classes": [
+          "disease",
+          "drug"
+        ],
+        "properties": [
+          "treated_with"
+        ]
+      }
+    },
+    {
+      "question": {
+        "zh": "哪些检查可提示某疾病？",
+        "en": "Which observations may indicate a disease?"
+      },
+      "needs": {
+        "classes": [
+          "disease",
+          "observation"
+        ],
+        "properties": [
+          "indicated_by"
+        ]
+      }
+    },
+    {
+      "question": {
+        "zh": "临床事件记录了哪些干预和结局？",
+        "en": "What interventions and outcomes were recorded?"
+      },
+      "needs": {
+        "classes": [
+          "clinical_event",
+          "intervention",
+          "outcome"
+        ],
+        "properties": [
+          "has_intervention",
+          "has_outcome"
+        ]
+      }
+    }
+  ]
+}

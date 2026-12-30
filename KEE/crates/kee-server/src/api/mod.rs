@@ -1,3 +1,4 @@
+mod medical;
 mod admin_routes;
 mod mwm;
 mod agent;
@@ -439,6 +440,10 @@ pub fn router(state: AppState, cfg: &AppConfig) -> Router {
         .route("/kbs/{id}/api-keys/{key}/rotate", post(open::rotate))
         .route("/open/kbs/{id}/tools", get(open::discover))
         .route("/open/kbs/{id}/{action}", post(open::call))
+        .route("/kbs/{id}/medical", get(medical::status).post(medical::configure))
+        .route("/kbs/{id}/medical/units", get(medical::list).post(medical::submit))
+        .route("/kbs/{id}/medical/decision", post(medical::decide))
+        .route("/kbs/{id}/medical/normalize", get(medical::normalize))
         .route("/admin/mwm", get(mwm::config).put(mwm::save))
         .route("/admin/mwm/test", post(mwm::test))
         .route("/kbs/{id}/mwm", get(mwm::enabled))
