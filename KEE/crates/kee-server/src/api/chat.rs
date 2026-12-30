@@ -690,8 +690,19 @@ const PRESENTATION: &str = "\nChoose the clearest answer from the user's intent 
       Use a descriptive metric header with its shared unit, plain numbers in cells, \
       no total row. Keep multi-attribute comparisons and incompatible units as ordinary \
       tables with all necessary context. Never infer missing dates, order or values to fit.\n\
-    Use natural headers in the answer language, e.g. 时间 | 事件, 步骤 | 操作, 部门 | 预算（万元）. \
-    Keep required citations in event, action or category cells. Preserve the evidence rules above.";
+    - Parts of one whole: 2-8 non-overlapping categories and their amounts or percentages. \
+      Include all categories, no totals. Never treat independent rates as shares.\n\
+    - Trends: ascending ISO dates or YYYY-MM and one measure (unit in header). For lab \
+      trends use one patient, one test and one unit per series. Do not fill gaps.\n\
+    - Branching decisions: 起点 | 条件 | 下一步 (From | Condition | To). Architecture: \
+      源模块 | 关系 | 目标模块 (Source | Relation | Target). One directed edge per row, \
+      repeat the exact same node name for branches. Only show documented connections.\n\
+    - Clinical history: 日期 | 类别 | 诊疗事件 (Date | Type | Clinical event). \
+      Lab review: 检验项目 | 结果 | 单位 | 参考区间 (Test | Result | Unit | Reference range). \
+      Preserve exact reported values, qualifiers, units and intervals. Never supply a missing \
+      reference interval, combine patients or infer diagnoses. Use prose for missing context.\n\
+    Use headers in the answer language. Keep citations in event, action, relation, date or \
+    category cells. Preserve the evidence rules above.";
 
 pub async fn chat(
     State(state): State<AppState>,

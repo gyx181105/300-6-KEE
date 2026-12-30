@@ -2,6 +2,11 @@
 // shape/unit checks, and an explicit request for plain output wins.
 export function intent(question: string) {
   if (/纯文本|纯文字|仅文字|只用文字|只要文字|仅用文字|只用一句话|不要画|不要生成图|表格形式|表格展示|不要.{0,3}(?:图|可视化)|不用画|无需.{0,2}图|(?:用|以|给|成|要|仅|只|输出|显示|生成|提供).{0,3}表格|plain text|no charts?|\btable\b/i.test(question)) return "plain";
+  if (/架构|拓扑|模块关系|调用关系|数据流向|architecture|topology/i.test(question)) return "architecture";
+  if (/分支|决策树|不同情况|如果.*否则|通过.*驳回|通过.*不通过|分流|branch|decision tree/i.test(question)) return "branch";
+  if (/折线|走势|趋势|变化|按月|逐月|近.{0,5}次|trend|over time|line chart/i.test(question)) return "line";
+  if (/饼图|构成|占比|份额|占多少比例|各占多少|比例分布|pie chart|breakdown|share of/i.test(question)) return "pie";
+  if (/病程|就诊史|治疗史|诊疗经过|就医经历|诊疗时间|clinical history/i.test(question)) return "clinical";
   if (/流程|步骤|顺序|先后怎么做|怎么办理|如何办理|怎么申请|如何申请|如何操作|怎么操作|procedur|workflow|steps?\b|how (?:do|to)/i.test(question)) return "steps";
   if (/历程|时间|发展史|沿革|里程碑|进展|演变|大事记|发生了什么|timeline|history|milestones?/i.test(question)) return "timeline";
   if (/比较|对比|分别|多少|差距|差多少|排行|最高|最低|分布|占比|预算|分值|compare|breakdown|how many|how much|rank/i.test(question)) return "bars";
@@ -13,7 +18,7 @@ export type Intent = ReturnType<typeof intent>;
 const date = /^(?:\d{4}(?:年(?:\d{1,2}月(?:\d{1,2}日)?)?|[-/.]\d{1,2}(?:[-/.]\d{1,2})?|\s*Q[1-4])?|\d{1,2}月\d{1,2}日|\d{1,2}:\d{2})(?:\s+\d{1,2}:\d{2})?$/;
 const step = /^(?:第?[一二三四五六七八九十\d]+步|(?:步骤|step)?\s*\d+[.、]?)$/i;
 const measure = /预算|金额|数量|人数|费用|成本|收入|销量|得分|分值|评分|占比|比例|数值|增长率|销售额|总额|价格|支出|产量|人口|次数|规模|value|amount|count|budget|score|sales|revenue|percent/i;
-const identifier = /编号|编码|代码|年份|日期|时间|电话|手机|邮编|序号|排名|账号|证号|型号|版本|\b(id|year|date|code|phone|rank)\b/i;
+export const identifier = /编号|编码|代码|年份|日期|时间|电话|手机|邮编|序号|排名|账号|证号|型号|版本|\b(id|year|date|code|phone|rank)\b/i;
 const quantity = /^((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(%|％|万元|亿元|元|人|次|家|分|件|个|台|吨|万|亿|kg|km|USD|CNY)?$/i;
 
 export function selectVisual(hint: Intent, left: string, right: string, labels: string[], cells: string[]) {

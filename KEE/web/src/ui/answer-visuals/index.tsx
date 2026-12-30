@@ -1,5 +1,6 @@
 import { Children, createContext, useContext, isValidElement, useState, type ComponentProps, type ReactNode } from "react";
 import "./visuals.css";
+import { advanced, medical } from "./advanced";
 
 import { type Intent, intent, selectVisual } from "./select";
 
@@ -12,11 +13,13 @@ type Pair = [ReactNode, ReactNode];
 
 // Inspect only text and inline emphasis. Opaque content must never become
 // a number just because it has numeric children (links, code, etc.).
-function plain(node: ReactNode): string {
+function plain(node: ReactNode, skipCitation = false): string {
   return Children.toArray(node).map(child => {
     if (typeof child === "string") return child;
+    if (skipCitation && isValidElement<{ href?: string }>(child) &&
+        child.props.href?.startsWith("#cite-")) return "";
     if (isValidElement<{ children?: ReactNode }>(child) &&
-        (child.type === "strong" || child.type === "em")) return plain(child.props.children);
+        (child.type === "strong" || child.type === "em")) return plain(child.props.children, skipCitation);
     return "�";
   }).join("").trim();
 }
@@ -37,7 +40,7 @@ function pair(row: ReactNode, tag: string): Pair | undefined {
 function readTable(children: ReactNode, hint: Intent) {
   const header = pair(parts(parts(children, "thead")[0], "tr")[0], "th");
   if (!header || hint === "plain") return;
-  const [left, right] = header.map(plain);
+  const [left, right] = header.map(cell => plain(cell));
   const body = parts(parts(children, "tbody")[0], "tr");
   if (body.length < 2 || body.length > 30) return;
   const rows: Pair[] = [];
@@ -46,6 +49,9 @@ function readTable(children: ReactNode, hint: Intent) {
     if (!cells) return;
     rows.push(cells);
   }
+  // Invalid series and incomplete compositions must not become unrelated
+  // timelines or bar charts through the generic two-column fallback.
+  if (hint === "line" || hint === "pie" || medical.test(right) || /占比|构成比/.test(right)) return;
   const visual = selectVisual(hint, left, right, rows.map(r => plain(r[0])), rows.map(r => plain(r[1])));
   if (!visual) return;
   const zh = /[\u4e00-\u9fff]/.test(left + right);
@@ -54,7 +60,24 @@ function readTable(children: ReactNode, hint: Intent) {
 
 /** Drop-in table renderer for react-markdown + remark-gfm. No KEE imports. */
 export function AnswerTable(props: ComponentProps<"table">) {
-  const data = readTable(props.children, useContext(Question));
+  const hint = useContext(Question);
+  if (hint !== "plain") {
+    const headers = parts(parts(parts(props.children, "thead")[0], "tr")[0], "th");
+    const body = parts(parts(props.children, "tbody")[0], "tr");
+    if (headers.length >= 2 && headers.length <= 4 && body.length && body.length <= 30) {
+      const rows = body.map(row => parts(row, "td"));
+      const head = headers.map(node => plain(node, true));
+      const text = rows.map(row => row.map(node => plain(node, true)));
+      const valid = (v: string) => !!v && !v.includes("�");
+      if (head.every(valid) && text.every(row => row.length === head.length && row.every(valid))) {
+        const extra = advanced(hint, head, text, rows);
+        if (extra) return <Frame title={extra.title} zh={extra.zh} source={<table {...props} />}>
+          {extra.view}
+        </Frame>;
+      }
+    }
+  }
+  const data = readTable(props.children, hint);
   if (!data) return <table {...props} />;
   return <Panel data={data}><table {...props} /></Panel>;
 }
@@ -77,22 +100,14 @@ function Panel({ data, children, sequence }: {
   children: ReactNode;
   sequence?: boolean;
 }) {
-  const [original, setOriginal] = useState(false);
+
   const { kind, rows, values, zh } = data;
   const title = kind === "bars" && !/^(数值|value)$/i.test(data.right) ? data.right : zh
     ? { timeline: "时间轴", steps: "操作步骤", bars: "数值对比" }[kind]
     : { timeline: "Timeline", steps: "Steps", bars: "Comparison" }[kind];
-  const sourceLabel = sequence ? (zh ? "查看列表" : "Show list") : (zh ? "查看表格" : "Show table");
   const max = Math.max(0, ...values) || 1;
   return (
-    <section className="av-panel" aria-label={title}>
-      <div className="av-heading">
-        <strong>{title}</strong>
-        <button type="button" onClick={() => setOriginal(v => !v)}>
-          {original ? (zh ? "查看图示" : "Show visual") : sourceLabel}
-        </button>
-      </div>
-      {original ? <div className="av-scroll">{children}</div> :
+    <Frame title={title} zh={zh} sequence={sequence} source={children}>
         <div role="list" className={"av-" + kind}>
           {rows.map(([label, content], i) => (
             <div role="listitem" className="av-row" key={i}>
@@ -105,7 +120,30 @@ function Panel({ data, children, sequence }: {
               )}
             </div>
           ))}
-        </div>}
+        </div>
+    </Frame>
+  );
+}
+
+function Frame({ title, zh, sequence, source, children }: {
+  title: string;
+  zh: boolean;
+  sequence?: boolean;
+  source: ReactNode;
+  children: ReactNode;
+}) {
+  const [original, setOriginal] = useState(false);
+  const sourceLabel = sequence ? (zh ? "查看列表" : "Show list") : (zh ? "查看表格" : "Show table");
+  return (
+    <section className="av-panel" aria-label={title}>
+      <div className="av-heading">
+        <strong>{title}</strong>
+        <button type="button" onClick={() => setOriginal(v => !v)}>
+          {original ? (zh ? "查看图示" : "Show visual") : sourceLabel}
+        </button>
+      </div>
+      {original ? <div className="av-scroll">{source}</div> :
+        children}
     </section>
   );
 }

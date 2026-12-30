@@ -98,3 +98,58 @@ it.each([
 it("keeps prose unchanged", () => {
   expect(answer("什么是预算？", "预算是计划。")).toBe("<p>预算是计划。</p>");
 });
+
+it("computes shares without losing quantities or citations", () => {
+  const html = answer("预算构成如何？", "科室|预算（万元）\n---|---\n甲 [1]|30\n乙|70");
+  expect(html).toContain("av-pie");
+  expect(html).toContain("30%");
+  expect(html).toContain('href="#cite-1"');
+});
+
+it.each([
+  "类别|占比\n---|---\n甲|20%\n乙|55%",
+  "类别|数量\n---|---\n甲|1\n合计|1",
+  "类别|数量\n---|---\n甲|0\n乙|0",
+  "类别|金额\n---|---\n甲|3元\n乙|5万元",
+  "类别|合格率\n---|---\n甲|40%\n乙|60%",
+])("rejects misleading pies %s", source => {
+  expect(answer("各类别占比如何？", source)).not.toContain("av-pie");
+});
+
+it("uses calendar spacing and can plot negative and constant series", () => {
+  const html = answer("销售额走势", "日期|销售额\n---|---\n2025-01-01|-1\n2025-01-02|2\n2025-01-05|3");
+  expect(html).toContain("av-line");
+  expect(html).toContain('cx="128"');
+  const flat = answer("趋势", "月份|数量\n---|---\n1月|0\n2月|0");
+  expect(flat).toContain("av-line");
+  expect(flat).not.toContain("NaN");
+});
+
+it.each(["2025-02-29|1\n2025-03-01|2", "2025|2\n2024|1", "2024|1\n2024|2", "2024|4\n2025|缺失",
+  "2024|30mg/dL\n2025|4mmol/L"])("does not fabricate a time series %s", body => {
+  expect(answer("检验趋势", "日期|指标\n---|---\n" + body)).toContain("<table");
+});
+
+it("preserves branches, edge labels, links and loops", () => {
+  const html = answer("审核有哪些分支？", "起点|条件|下一步\n---|---|---\n审核|通过 [1]|归档\n审核|退回|补件\n补件|完成|审核");
+  expect(html).toContain("av-branch");
+  expect(html.match(/class="av-group"/g)).toHaveLength(2);
+  expect(html).toContain("查看下游 补件");
+  expect(html).toContain('href="#cite-1"');
+  expect(answer("系统架构", "源模块|关系|目标模块\n---|---|---\n客户端|请求|网关\n网关|调用|检索")).toContain("av-architecture");
+});
+
+it("uses only supplied numerical intervals, including their boundaries", () => {
+  const html = answer("对照报告区间", "检验项目|结果|单位|参考区间\n---|---|---|---\n模拟甲 [1]|3|U/L|3-5\n模拟乙|8|U/L|2～6\n模拟丙|1|U/L|2–6");
+  for (const value of ["av-labs", "区间内", "高于区间", "低于区间", "#cite-1"]) expect(html).toContain(value);
+  for (const row of ["甲|1|U/L|未提供", "甲|<1|U/L|1-5", "甲|2|U/L|5-1", "甲|3||2-4"]) {
+    expect(answer("报告解读", "指标|结果|单位|参考区间\n---|---|---|---\n" + row)).toContain("<table");
+  }
+});
+
+it("keeps clinical events separate from test series and respects opt-out", () => {
+  const history = "日期|类别|诊疗事件\n---|---|---\n2025-01-01|门诊|初诊 [2]\n2025-01-05|随访|回访";
+  expect(answer("梳理病程", history)).toContain("av-clinical");
+  expect(answer("只给表格", history)).not.toContain("av-clinical");
+  expect(answer("ALT 怎么变化？", "日期|ALT（U/L）\n---|---\n2025-01-01 [1]|18\n2025-02-01|15")).toContain("检验趋势");
+});
