@@ -1346,6 +1346,11 @@ export function localDateTime(iso: string): string {
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${localDate(iso)} ${hh}:${mm}`;
 }
+export function localDateTimeSec(iso: string): string {
+  const d = new Date(iso);
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${localDateTime(iso)}:${ss}`;
+}
 
 /* ---------- Row（可点的一行：左栏导航项、类树、关系/属性列表） ----------
    一行整条可点，指针停上变面、选中反白。列表里的行与左栏导航项是同一个东西，

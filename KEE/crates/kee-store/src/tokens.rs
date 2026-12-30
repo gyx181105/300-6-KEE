@@ -271,6 +271,22 @@ pub async fn list(pool: &PgPool, user_id: Uuid) -> AppResult<Vec<TokenView>> {
     for token in &mut tokens {
         token.daily = by_token.remove(&token.id).unwrap_or_else(|| empty_curve(today));
     }
+    let usage: Vec<(Uuid, i64)> = sqlx::query_as(
+        "SELECT token_id, coalesce(sum(input_tokens + output_tokens), 0)::bigint
+           FROM resource_events
+          WHERE token_id = ANY($1)
+            AND (occurred_at AT TIME ZONE 'Asia/Shanghai')
+                >= date_trunc('month', now() AT TIME ZONE 'Asia/Shanghai')
+            AND coalesce(token_operation, '') <> 'tools'
+          GROUP BY 1",
+    )
+    .bind(&ids)
+    .fetch_all(pool)
+    .await?;
+    let usage: std::collections::HashMap<Uuid, i64> = usage.into_iter().collect();
+    for token in &mut tokens {
+        token.tokens = usage.get(&token.id).copied().unwrap_or(0);
+    }
     Ok(tokens)
 }
 

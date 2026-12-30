@@ -17,6 +17,9 @@ struct Call {
     actor: Option<Uuid>,
     token: Option<Uuid>,
     operation: Option<String>,
+    input_tokens: i64,
+    output_tokens: i64,
+    usage_known: bool,
 }
 
 tokio::task_local! { static CALL: RefCell<Option<Call>>; }
@@ -69,6 +72,7 @@ pub async fn enter(pool: &PgPool, org: Uuid) -> AppResult<()> {
             id,
             leased: limit.is_some(),
             actor: None, token: None, operation: None,
+            input_tokens: 0, output_tokens: 0, usage_known: false,
         })
     });
     Ok(())
@@ -82,6 +86,27 @@ pub fn attribute(auth:&kee_store::tokens::Authenticated, operation:&str) {
             call.operation=Some(operation.to_owned());
         }
     });
+}
+
+/// 把这次令牌调用实际用掉的 token 记在同一条 API 事件上。
+pub fn record_usage(input: i64, output: i64) {
+    let _ = CALL.try_with(|cell| {
+        if let Some(call) = cell.borrow_mut().as_mut() {
+            call.input_tokens = call.input_tokens.saturating_add(input.max(0));
+            call.output_tokens = call.output_tokens.saturating_add(output.max(0));
+            call.usage_known = true;
+        }
+    });
+}
+
+fn current_attr() -> (Option<Uuid>, Option<Uuid>, Option<String>) {
+    CALL.try_with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .map(|call| (call.actor, call.token, call.operation.clone()))
+            .unwrap_or((None, None, None))
+    })
+    .unwrap_or((None, None, None))
 }
 
 pub async fn capture(req: Request, next: Next) -> Response {
@@ -98,10 +123,11 @@ pub async fn capture(req: Request, next: Next) -> Response {
         let response=next.run(req).await;
         let current=CALL.with(|c| c.borrow_mut().take());
         if let Some(call)=current {
-            let result=sqlx::query("INSERT INTO resource_events(id,org_id,kind,label,status,elapsed_ms,plan,revision,actor_id,token_id,token_operation)
-             SELECT $1,org_id,'api',$3,$4,$5,code,revision,$6,$7,$8 FROM active_resources WHERE org_id=$2 ON CONFLICT DO NOTHING")
+            let result=sqlx::query("INSERT INTO resource_events(id,org_id,kind,label,status,elapsed_ms,input_tokens,output_tokens,usage_known,plan,revision,actor_id,token_id,token_operation)
+             SELECT $1,org_id,'api',$3,$4,$5,$6,$7,$8,code,revision,$9,$10,$11 FROM active_resources WHERE org_id=$2 ON CONFLICT DO NOTHING")
              .bind(call.id).bind(call.org).bind(route).bind(i32::from(response.status().as_u16()))
-             .bind(start.elapsed().as_millis() as i64).bind(call.actor).bind(call.token).bind(call.operation).execute(&call.pool).await;
+             .bind(start.elapsed().as_millis() as i64).bind(call.input_tokens).bind(call.output_tokens).bind(call.usage_known)
+             .bind(call.actor).bind(call.token).bind(call.operation).execute(&call.pool).await;
             if let Err(e)=result { tracing::error!(error=%e,"API metering failed"); }
             if call.leased {
                 let _=sqlx::query("DELETE FROM resource_leases WHERE id=$1").bind(call.id).execute(&call.pool).await;
@@ -148,11 +174,13 @@ pub fn model_sink(workspace: Uuid) -> kee_llm::UsageSink {
         Box::pin(async move {
             let Some(pool) = POOL.get() else { return };
             let counts = usage.unwrap_or_default();
-            if let Err(e)=sqlx::query("INSERT INTO resource_events(id,org_id,kind,label,status,input_tokens,output_tokens,usage_known,plan,revision)
-            SELECT $1,r.org_id,'model',$3,200,$4,$5,$6,r.code,r.revision FROM active_resources r
+            let (actor, token, operation) = current_attr();
+            if let Err(e)=sqlx::query("INSERT INTO resource_events(id,org_id,kind,label,status,input_tokens,output_tokens,usage_known,plan,revision,actor_id,token_id,token_operation)
+            SELECT $1,r.org_id,'model',$3,200,$4,$5,$6,r.code,r.revision,$7,$8,$9 FROM active_resources r
             JOIN workspaces w ON w.org_id=r.org_id WHERE w.id=$2")
             .bind(Uuid::now_v7()).bind(workspace).bind(label).bind(counts.prompt_tokens as i64)
-            .bind(counts.completion_tokens as i64).bind(usage.is_some()).execute(pool).await {
+            .bind(counts.completion_tokens as i64).bind(usage.is_some())
+            .bind(actor).bind(token).bind(operation).execute(pool).await {
             tracing::error!(error=%e,"Model metering failed");
         }
         })

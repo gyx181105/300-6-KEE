@@ -1,3 +1,4 @@
+import { MedicalSearch } from "../extensions/medical/MedicalExtension";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -42,6 +43,7 @@ export function Search() {
   return (
     <div className="h-full overflow-y-auto p-6">
       <div className="max-w-4xl mx-auto">
+        <MedicalSearch key={kbId} kbId={kbId} initial={query ?? ""}/>
         {kb?.id === kbId && <ContextLab key={kbId} kb={kbId} initial={query ?? ""} />}
         <div className="flex gap-2 mb-6">
           <Input className="flex-1"

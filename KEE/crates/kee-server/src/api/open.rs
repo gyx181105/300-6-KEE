@@ -377,13 +377,21 @@ pub async fn call(
     let page = retrieval::hybrid_scored(&st, kb, workspace_id, query, opts, None).await?;
     let mut out = json!({"mode":mode,"kb_id":kb,"vector_used":page.vector_used,"empty":page.results.is_empty()});
     if mode == "search" {
+        let used = page
+            .results
+            .iter()
+            .map(|hit| kee_ingest::count_tokens(&hit.chunk.chunk.text) as i64)
+            .sum();
+        meter::record_usage(0, used);
         out["results"] = json!(page.results);
         out["has_more"] = json!(page.has_more);
         return Ok(Json(out));
     }
     let (context, sources) = pack(&page.results, budget, k);
+    let context_tokens = kee_ingest::count_tokens(&context) as i64;
+    meter::record_usage(0, context_tokens);
     out["empty"] = json!(sources.is_empty());
-    out["context_tokens"] = json!(kee_ingest::count_tokens(&context));
+    out["context_tokens"] = json!(context_tokens);
     if req.include_citations.unwrap_or(true) {
         out["citations"] = json!(sources)
     }

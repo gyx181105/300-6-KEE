@@ -156,6 +156,9 @@ pub async fn create(
         tracing::info!(kb_id = %kb.id, classes = scenarios.classes, properties = scenarios.properties,
                        questions = scenarios.questions, "场景包装好");
     }
+    if req.scenario_packs.iter().any(|id| id == "clinical-knowledge-v1") {
+        super::medical::activate(&state, kb.id).await?;
+    }
     Ok(Json(kb))
 }
 

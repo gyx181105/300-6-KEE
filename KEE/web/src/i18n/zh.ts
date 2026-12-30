@@ -57,6 +57,7 @@ export const zh: Strings = {
     key: "Key",
     copyKey: "复制 Key",
     curve: "调用曲线",
+    tokenVolume: "Token 量",
     debugKb: "知识库",
     needKb: "请先创建知识库，再调试接口。",
     create: "创建令牌",

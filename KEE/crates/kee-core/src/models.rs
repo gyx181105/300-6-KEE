@@ -1842,4 +1842,8 @@ pub struct TokenView {
     #[sqlx(skip)]
     #[serde(default)]
     pub daily: Vec<TokenDay>,
+    /// 本月这枚令牌用掉的 token 量（上下文与模型用量合计）。列表接口填。
+    #[sqlx(skip)]
+    #[serde(default)]
+    pub tokens: i64,
 }

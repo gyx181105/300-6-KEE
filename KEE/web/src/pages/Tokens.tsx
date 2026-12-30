@@ -22,7 +22,7 @@ import {
   THead,
   Tr,
   buttonLike,
-  localDate,
+  localDateTimeSec,
 } from "../ui";
 
 import { copyAndSay } from "../clipboard";
@@ -340,6 +340,7 @@ export function Tokens({ preferredKbId, useSecret, clearKey }: Props) {
                 <Th>{a.tokenKbs}</Th>
                 <Th>{t.scope}</Th>
                 <Th className="text-right">{t.month}</Th>
+                <Th className="text-right">{t.tokenVolume}</Th>
                 <Th>{t.curve}</Th>
                 <Th>{a.colLastUsed}</Th>
                 <Th>{a.tokenExpires}</Th>
@@ -389,26 +390,29 @@ export function Tokens({ preferredKbId, useSecret, clearKey }: Props) {
                     <Td className="u-num text-right text-small">
                       {item.calls} / {item.monthly_limit ?? "∞"}
                     </Td>
+                    <Td className="u-num text-right text-small">
+                      {(item.tokens ?? 0).toLocaleString()}
+                    </Td>
                     <Td>
                       <CallCurve daily={item.daily} />
                     </Td>
                     <Td className="u-num text-small text-ink-2">
                       {item.last_used_at
-                        ? localDate(item.last_used_at)
+                        ? localDateTimeSec(item.last_used_at)
                         : a.neverUsed}
                     </Td>
                     <Td className="u-num text-small text-ink-2">
                       {item.expires_at
-                        ? localDate(item.expires_at)
+                        ? localDateTimeSec(item.expires_at)
                         : a.noExpiry}
                     </Td>
                     <Td className="u-num text-small text-ink-2">
-                      {localDate(item.created_at)}
+                      {localDateTimeSec(item.created_at)}
                     </Td>
                     <Td className="text-right">
                       {item.revoked_at ? (
                         <span className="text-small text-ink-2">
-                          {a.revokedOn(localDate(item.revoked_at))}
+                          {a.revokedOn(localDateTimeSec(item.revoked_at))}
                         </span>
                       ) : expired ? (
                         <span className="text-small text-ink-2">{t.expired}</span>
