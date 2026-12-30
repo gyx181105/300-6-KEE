@@ -4,6 +4,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { MwmChat } from "../ui/mwm";
 import { VisualQuestion } from "../ui/answer-visuals";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -29,6 +30,7 @@ import {
 } from "lucide-react";
 import {
   ApiError,
+  request,
   conversationsApi,
   reattachChat,
   streamChat,
@@ -181,6 +183,14 @@ export function Chat() {
      比第一次渲染晚，于是那一帧认不出自己，屏幕空着。用地址栏里的那个 id
      就没有时序可言。新会话还没拿到 id 时两者都是空，也对得上 */
   const currentId = routeConvId ?? activeId;
+  const [mwmOpen, setMwmOpen] = useState(false);
+  useEffect(() => setMwmOpen(false), [kbId, currentId]);
+  const mwm = useQuery({
+    queryKey: ["mwm-enabled", kbId],
+    queryFn: () => request<{ enabled: boolean }>(`/api/v1/kbs/${kbId}/mwm`),
+    enabled: !!kbId && kb?.id === kbId,
+    retry: false,
+  });
   // 进行中的那些回答都活在组件之外（见 liveAnswer.ts），这里只认领「正在看的
   // 这一场」。别场的任何变更都不动这一场的快照引用——「一个正在别处生成的
   // 回答不该改变这里的任何东西」如今在渲染层也字面成立：React 靠引用相等
@@ -827,6 +837,13 @@ export function Chat() {
       {/* 对话区：新对话首屏 = 问候 + 居中 composer（ChatGPT/Claude 惯例）；
           有消息后 composer 停靠底部 */}
       <div className="flex-1 min-w-0 flex flex-col">
+        {mwm.data?.enabled && !streaming && (
+          <div className="flex justify-end px-4 pt-2">
+            <Button variant="secondary" size="sm" onClick={() => setMwmOpen(!mwmOpen)}>
+              {mwmOpen ? "返回知识库问答" : "MWM 推演"}
+            </Button>
+          </div>
+        )}
         {idleHistoryKey === loadedKey && idleHistoryKey === viewKey(kbId, currentId) && !streaming && (
           <div role="status" className="px-4 pt-4 flex flex-wrap items-center gap-2 text-body text-ink-2">
             <span>{S.ask.noActiveAnswer}</span>
@@ -837,7 +854,9 @@ export function Chat() {
             )}
           </div>
         )}
-        {historyError ? (
+        {mwmOpen && mwm.data?.enabled && !streaming ? (
+          <MwmChat key={kbId} kb={kbId} request={request} />
+        ) : historyError ? (
           <div role="alert" className="p-6 text-body">
             <p>{S.ask.historyLoadFailed}</p>
             <p className="text-ink-2">{historyError}</p>

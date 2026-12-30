@@ -1,4 +1,5 @@
 mod admin_routes;
+mod mwm;
 mod agent;
 mod alerts_routes;
 mod auth_routes;
@@ -438,6 +439,12 @@ pub fn router(state: AppState, cfg: &AppConfig) -> Router {
         .route("/kbs/{id}/api-keys/{key}/rotate", post(open::rotate))
         .route("/open/kbs/{id}/tools", get(open::discover))
         .route("/open/kbs/{id}/{action}", post(open::call))
+        .route("/admin/mwm", get(mwm::config).put(mwm::save))
+        .route("/admin/mwm/test", post(mwm::test))
+        .route("/kbs/{id}/mwm", get(mwm::enabled))
+        .route("/kbs/{id}/mwm/status", get(mwm::status))
+        .route("/kbs/{id}/mwm/patients", post(mwm::patients))
+        .route("/kbs/{id}/mwm/forecast", post(mwm::forecast))
         .route("/kbs/{id}/search", post(search_routes::search))
         .route("/kbs/{id}/chat", post(chat::chat))
         .route("/kbs/{id}/chat/{conversation_id}/stop", post(chat::stop))

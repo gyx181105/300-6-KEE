@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
-import { api, type DataSourceView } from "../api";
+import { MwmSettings } from "../ui/mwm";
+import { api, request, type DataSourceView } from "../api";
 import { Plans, TenantResources } from "./Resources";
 import { LANG_NAMES, S, lang } from "../i18n";
 import { useKb } from "../kb";
@@ -330,6 +331,7 @@ export function DeploymentAdmin() {
        没有底栏——它们没有"保存"这一步；数字要按一下才算数的，按钮在底栏 */
     <div className="space-y-4">
       <TenantAdmin />
+      <MwmSettings request={request} onSaved={() => void queryClient.invalidateQueries({ queryKey: ["mwm-enabled"] })} />
       <Plans />
       <SettingsCard title={S.settings.cardAccounts}>
         <Checkbox
