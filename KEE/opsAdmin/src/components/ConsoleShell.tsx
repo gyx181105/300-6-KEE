@@ -56,10 +56,12 @@ function current(pathname: string, href: string) {
 function ShellInner({
   displayName,
   email,
+  demo = false,
   children,
 }: {
   displayName: string;
   email: string;
+  demo?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -278,7 +280,7 @@ function ShellInner({
           </button>
         </div>
       </aside>
-      <div className="ops-main">
+      <div className={demo ? "ops-main ops-demo" : "ops-main"}>
         <header className="ops-header">
           <button
             ref={menuBtn}
@@ -317,15 +319,17 @@ function ShellInner({
 export function ConsoleShell({
   displayName,
   email,
+  demo = false,
   children,
 }: {
   displayName: string;
   email: string;
+  demo?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Suspense fallback={<div className="p-6">加载中</div>}>
-      <ShellInner displayName={displayName} email={email}>
+      <ShellInner displayName={displayName} email={email} demo={demo}>
         {children}
       </ShellInner>
     </Suspense>

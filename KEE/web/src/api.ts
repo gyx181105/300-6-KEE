@@ -1616,6 +1616,8 @@ export interface Source {
   excerpt: string;
   /** 块里被引到的那几句（图谱事实的引文，#968 的后续）：界面在原文里把它们标出来 */
   quotes?: string[];
+  /** 检索融合分，0–1。没有就不画。 */
+  confidence?: number;
 }
 
 /** Agentic 对话的行动轨迹（工具调用一步一条）。 */

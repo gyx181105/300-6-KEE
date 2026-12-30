@@ -1182,6 +1182,9 @@ export const en = {
     noSources: "No sources cited",
     // 预览浮窗右上角那条出路：看完这一段还想看整篇的人走这里
     openOriginal: "Open original",
+    evidenceSource: (n: number) => `Source ${n}`,
+    sourcePassages: (n: number) => `${n} passages`,
+    confidence: (pct: number) => `${pct}% confidence`,
     // 复制（#936）：回答整段一个，代码块各一个
     copyAnswer: "Copy answer",
     copyCode: "Copy code",
